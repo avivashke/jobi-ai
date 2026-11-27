@@ -1,0 +1,97 @@
+# AGENTS.md — Jobi AI Engineering Guide
+
+This file is the canonical operating manual for any AI coding agent or engineer working on **Jobi AI**. Keep it updated at the end of every phase.
+
+## 1. Mission & Non-Negotiable Constraints
+
+- **Product**: **Jobi AI** — personal AI job-application agent that ingests job emails from a dedicated mailbox label (`Jobs-Agent`), matches them against a verified Career Knowledge Base, tailors truthful Hebrew/English CVs & cover letters, and applies with approval (in-app / WhatsApp) or guarded Autopilot.
+- **ZERO paid APIs**: Everything must run on free tiers, free models, self-run components, and Cloudflare's free plan. See [docs/free-tier-limits.md](./docs/free-tier-limits.md) for every limit and fallback.
+- **No ToS / CAPTCHA / access-control bypasses**: Never scrape with borrowed cookies, never automate LinkedIn logins, never solve or bypass CAPTCHAs, logins, or anti-bot walls.
+- **Truthfulness invariant**: Generated documents may ONLY contain facts verified in the Career Knowledge Base (KB) and traced to a source. Gaps are flagged, never invented. Never silently overwrite conflicting CV data — always raise a `kb_conflicts` record for the owner to resolve.
+- **Multi-user-ready single-user**: Single-user (owner) first, but **every D1 table MUST include `user_id TEXT NOT NULL`** and every query MUST filter by `user_id`.
+- **Privacy & secrets**:
+  - Never print or commit secrets, `.dev.vars`, personal documents, or real PII.
+  - Never log full document contents; redact PII in all error logs via `@jobi/shared` `redactPii()`.
+  - Respect per-document `local_only_processing` flag (Phase 2+: restricts calls to local Ollama or Cloudflare Workers AI).
+- **RTL & i18n from day one**: Full Hebrew (RTL) + English (LTR). Always use CSS logical properties (`ms-`, `me-`, `ps-`, `pe-`, `text-start`, `text-end`, `border-s`, `border-e`) and wrap mixed-direction literals (emails, URLs, Latin tech terms, file names, dates) in `<bdi>`.
+
+## 2. Monorepo Structure
+
+```text
+jobi/
+├── apps/
+│   ├── web/          # React + TypeScript + Vite + Tailwind v4 PWA (Cloudflare Pages)
+│   ├── api/          # Cloudflare Workers API (Hono, D1, R2, KV, AI, Durable Objects)
+│   ├── mail-script/  # Google Apps Script mailbox intake & sender (Phase 3)
+│   └── wa-bridge/    # Node.js Baileys WhatsApp bridge via Cloudflare Tunnel (Phase 5)
+├── packages/
+│   └── shared/       # Zod schemas, PII redactor, crypto, CV/DOCX/PDF parser, conflict detector, diff
+├── docs/
+│   └── free-tier-limits.md
+├── .github/workflows/ci.yml
+├── AGENTS.md
+├── COMPLIANCE.md
+└── README.md
+```
+
+## 3. Standard Commands
+
+On Windows without a global `pnpm` binary, invoke recursive scripts via `corepack pnpm -r ...` (or `pnpm ...` once `corepack enable` is run / in CI).
+
+```bash
+# Install dependencies
+corepack pnpm install
+
+# Typecheck across all workspaces
+corepack pnpm -r typecheck
+
+# Lint
+corepack pnpm lint
+
+# Run all unit + integration tests
+corepack pnpm -r test
+
+# Production build across all workspaces
+corepack pnpm -r build
+
+# Local API dev (Wrangler + local D1/R2/KV)
+corepack pnpm --filter @jobi/api db:migrate:local
+corepack pnpm --filter @jobi/api dev
+
+# Local Web dev (Vite -> proxies /api to localhost:8787)
+corepack pnpm --filter @jobi/web dev
+```
+
+## 4. Coding Conventions
+
+- **TypeScript strict mode** (`strict: true`, `noUncheckedIndexedAccess: true`, `verbatimModuleSyntax: true`).
+- **Zod at every boundary**: Every HTTP request body, query param, LLM response, webhook payload, and external input is validated with Zod schemas defined in `@jobi/shared`.
+- **Cloudflare Free Plan awareness**:
+  - Worker CPU budget is **10 ms/request** on Free Plan — avoid heavy synchronous loops in Workers; keep DOCX/PDF extraction lightweight and support browser-assisted PDF text extraction on upload.
+  - KV write cap is **1,000 writes/day** — store sessions, KB data, documents, and audit logs in **D1**, not KV. Reserve KV for low-write caches and quota-backoff flags.
+  - R2 has 10 GB free storage (requires card on file for \$0 activation); support an optional D1 inline-blob fallback for small files (`<= 2 MB`) when `DOCS_BUCKET` is absent in local/minimal setups.
+- **Security**:
+  - Encrypt sensitive contact fields in D1 using AES-GCM (`ENCRYPTION_KEY`).
+  - Serve original uploaded files only through short-lived HMAC-signed URLs (`/api/documents/:id/download?token=...&exp=...`).
+  - Enforce strict CSP and security headers on API & Pages responses.
+- **Git discipline**: Commit small, push often, never commit `.dev.vars`, `.wrangler/`, or personal files.
+
+## 5. Definition of Done (Every Phase)
+
+Before declaring any phase complete:
+1. `corepack pnpm typecheck` passes with 0 errors.
+2. `corepack pnpm lint` passes with 0 errors.
+3. `corepack pnpm test` passes (unit + integration tests covering new logic & edge cases).
+4. `corepack pnpm build` succeeds cleanly.
+5. UI visually verified in both Hebrew (RTL) and English (LTR) with empty/loading/error states.
+6. `AGENTS.md`, `COMPLIANCE.md`, and `docs/free-tier-limits.md` updated for any new integrations or bindings.
+7. Phase report delivered: what works, what is mocked, what needs owner input, 5-minute test checklist, then commit, push, and deploy.
+
+## 6. Phase Progress Tracker
+
+- [x] **Phase 1 (Complete)**: Monorepo scaffold, Cloudflare Access + Magic Link auth, Upload Center (R2 + fallback), DOCX/PDF/TXT parsing, Career Knowledge Base (STAR achievements, roles, skills, education, languages, form answers, conflict detection & resolution), CV Version Library with version diff, Hebrew RTL / English LTR PWA UI.
+- [ ] **Phase 2**: Free LLM Router (Workers AI, Gemini free tier, OpenAI-compatible free providers, Ollama via Tunnel), PII redaction pipeline, golden Hebrew+English eval script, Career Coach chat with one-tap KB suggestions.
+- [ ] **Phase 3**: Mailbox Agent (`apps/mail-script` Apps Script + IMAP/Email Routing docs, Gmail filter XML, parser, job extraction, dedupe, Search Profiles, two-stage matching & scoring).
+- [ ] **Phase 4**: Tailored CV + cover letter generator, truthfulness checker (claim -> KB source), Hebrew RTL PDF/DOCX rendering.
+- [ ] **Phase 5**: Approval state machine (Durable Object), in-app + web push notifications, `apps/wa-bridge` (Baileys, own-chat only, safety caps, Cloudflare Tunnel).
+- [ ] **Phase 6**: Submission methods (Gmail via Apps Script, Playwright public ATS runner, Assisted Apply), reply detection, Autopilot guardrails, tracking dashboard, hardening & Playwright E2E.

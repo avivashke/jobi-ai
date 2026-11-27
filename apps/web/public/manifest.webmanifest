@@ -1,0 +1,17 @@
+{
+  "name": "Jobi AI",
+  "short_name": "Jobi AI",
+  "description": "Personal AI Job-Application Assistant",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

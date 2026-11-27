@@ -1,0 +1,9 @@
+# Copy to apps/api/.dev.vars for local development. NEVER commit .dev.vars.
+SESSION_SECRET=replace-with-local-random-32-char-secret
+ENCRYPTION_KEY=replace-with-local-random-32-char-aes-key
+OWNER_EMAIL=owner@jobi.local
+AUTH_DEV_MODE=true
+APP_ORIGIN=http://localhost:5173
+# Optional Cloudflare Access (Zero Trust) production settings:
+# CF_ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com
+# CF_ACCESS_AUD=your-access-application-audience-tag

@@ -1,0 +1,52 @@
+import type { AuthMode, User } from "@jobi/shared";
+
+export interface AppBindings {
+  DB: D1Database;
+  DOCS_BUCKET?: R2Bucket;
+  CACHE_KV?: KVNamespace;
+  AI?: unknown;
+  APP_NAME?: string;
+  APP_ENV?: string;
+  APP_ORIGIN?: string;
+  AUTH_DEV_MODE?: string;
+  OWNER_EMAIL?: string;
+  SESSION_SECRET?: string;
+  ENCRYPTION_KEY?: string;
+  CF_ACCESS_TEAM_DOMAIN?: string;
+  CF_ACCESS_AUD?: string;
+}
+
+export interface AppVariables {
+  requestId: string;
+  user: User | null;
+  authMethod: AuthMode | null;
+}
+
+export type AppEnv = {
+  Bindings: AppBindings;
+  Variables: AppVariables;
+};
+
+export function getSessionSecret(env: AppBindings): string {
+  if (env.SESSION_SECRET && env.SESSION_SECRET.length >= 16) {
+    return env.SESSION_SECRET;
+  }
+  if (env.AUTH_DEV_MODE === "true" || env.APP_ENV === "development") {
+    return "jobi-local-dev-session-secret-do-not-use-in-prod";
+  }
+  throw new Error("SESSION_SECRET must be configured in non-development environments");
+}
+
+export function getEncryptionKey(env: AppBindings): string {
+  if (env.ENCRYPTION_KEY && env.ENCRYPTION_KEY.length >= 16) {
+    return env.ENCRYPTION_KEY;
+  }
+  if (env.AUTH_DEV_MODE === "true" || env.APP_ENV === "development") {
+    return "jobi-local-dev-encryption-key-do-not-use-in-prod";
+  }
+  throw new Error("ENCRYPTION_KEY must be configured in non-development environments");
+}
+
+export function isDevAuthEnabled(env: AppBindings): boolean {
+  return env.AUTH_DEV_MODE === "true" && env.APP_ENV !== "production";
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@jobi/wa-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted Baileys WhatsApp own-number approval bridge via Cloudflare Tunnel (Phase 5)",
+  "scripts": {
+    "typecheck": "echo \"Phase 5 placeholder: wa-bridge\"",
+    "test": "echo \"Phase 5 placeholder: wa-bridge\"",
+    "build": "echo \"Phase 5 placeholder: wa-bridge\""
+  }
+}

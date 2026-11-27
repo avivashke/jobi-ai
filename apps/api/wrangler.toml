@@ -1,0 +1,95 @@
+name = "jobi-api"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+[vars]
+APP_NAME = "Jobi AI"
+APP_ENV = "development"
+APP_ORIGIN = "http://localhost:5173"
+AUTH_DEV_MODE = "true"
+OWNER_EMAIL = "owner@jobi.local"
+
+# Local development bindings (emulated locally by wrangler --local).
+# Before remote staging/production deploy, create D1/R2/KV resources with wrangler
+# and set their real IDs below without touching any pre-existing Cloudflare resources.
+[[d1_databases]]
+binding = "DB"
+database_name = "jobi-db-dev"
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "DOCS_BUCKET"
+bucket_name = "jobi-docs-dev"
+
+[[kv_namespaces]]
+binding = "CACHE_KV"
+id = "00000000000000000000000000000001"
+
+[ai]
+binding = "AI"
+
+# ---------------------------------------------------------------------------
+# Staging environment
+# ---------------------------------------------------------------------------
+[env.staging]
+name = "jobi-api-staging"
+
+[env.staging.vars]
+APP_NAME = "Jobi AI"
+APP_ENV = "staging"
+APP_ORIGIN = "https://staging.jobi-web.pages.dev"
+AUTH_DEV_MODE = "false"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "jobi-db-staging"
+database_id = "REPLACE_WITH_STAGING_D1_ID"
+migrations_dir = "migrations"
+
+[[env.staging.r2_buckets]]
+binding = "DOCS_BUCKET"
+bucket_name = "jobi-docs-staging"
+
+[[env.staging.kv_namespaces]]
+binding = "CACHE_KV"
+id = "REPLACE_WITH_STAGING_KV_ID"
+
+[env.staging.ai]
+binding = "AI"
+
+# ---------------------------------------------------------------------------
+# Production environment
+# ---------------------------------------------------------------------------
+[env.production]
+name = "jobi-api-prod"
+
+[env.production.vars]
+APP_NAME = "Jobi AI"
+APP_ENV = "production"
+APP_ORIGIN = "https://jobi-web.pages.dev"
+AUTH_DEV_MODE = "false"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "jobi-db-prod"
+database_id = "REPLACE_WITH_PROD_D1_ID"
+migrations_dir = "migrations"
+
+[[env.production.r2_buckets]]
+binding = "DOCS_BUCKET"
+bucket_name = "jobi-docs-prod"
+
+[[env.production.kv_namespaces]]
+binding = "CACHE_KV"
+id = "REPLACE_WITH_PROD_KV_ID"
+
+[env.production.ai]
+binding = "AI"
+
+# Future phases (3-6) will bind:
+# - Queues (with D1 fallback) for async email/job parsing
+# - Durable Objects (SQLite free tier) for Approval State Machine + Autopilot guardrails
+# - Vectorize (with D1 cosine-similarity fallback) for semantic job matching
+# - Cron Triggers for mailbox health, follow-up reminders, and queue drain
