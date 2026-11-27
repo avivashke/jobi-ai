@@ -70,10 +70,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm --filter @jobi/api exec wrangler deploy --env staging
       - name: Deploy Web PWA (Staging)
+        working-directory: apps/web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm --filter @jobi/web exec wrangler pages deploy dist --project-name jobi-web --branch staging
+        run: pnpm dlx wrangler@4 pages deploy dist --project-name jobi-web --branch staging
 
   deploy-production:
     name: Deploy Production (Cloudflare)
@@ -103,7 +104,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm --filter @jobi/api exec wrangler deploy --env production
       - name: Deploy Web PWA (Production)
+        working-directory: apps/web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm --filter @jobi/web exec wrangler pages deploy dist --project-name jobi-web --branch main
+        run: pnpm dlx wrangler@4 pages deploy dist --project-name jobi-web --branch main

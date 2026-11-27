@@ -11,8 +11,6 @@ AUTH_DEV_MODE = "true"
 OWNER_EMAIL = "owner@jobi.local"
 
 # Local development bindings (emulated locally by wrangler --local).
-# Before remote staging/production deploy, create D1/R2/KV resources with wrangler
-# and set their real IDs below without touching any pre-existing Cloudflare resources.
 [[d1_databases]]
 binding = "DB"
 database_name = "jobi-db-dev"
@@ -35,26 +33,31 @@ binding = "AI"
 # ---------------------------------------------------------------------------
 [env.staging]
 name = "jobi-api-staging"
+workers_dev = true
 
 [env.staging.vars]
 APP_NAME = "Jobi AI"
 APP_ENV = "staging"
-APP_ORIGIN = "https://staging.jobi-web.pages.dev"
+APP_ORIGIN = "https://staging.jobi-web-efe.pages.dev"
 AUTH_DEV_MODE = "false"
+OWNER_EMAIL = "avivashke95@gmail.com"
 
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "jobi-db-staging"
-database_id = "REPLACE_WITH_STAGING_D1_ID"
+database_id = "5604318e-4182-4830-abcc-86784d6cf232"
 migrations_dir = "migrations"
 
-[[env.staging.r2_buckets]]
-binding = "DOCS_BUCKET"
-bucket_name = "jobi-docs-staging"
+# R2 is currently not activated on this free Cloudflare account (code 10042).
+# Originals <= 2 MB are stored safely via the built-in D1 inline fallback until R2 is enabled.
+# Once R2 is enabled in Cloudflare Dashboard, create `jobi-docs-staging` and uncomment:
+# [[env.staging.r2_buckets]]
+# binding = "DOCS_BUCKET"
+# bucket_name = "jobi-docs-staging"
 
 [[env.staging.kv_namespaces]]
 binding = "CACHE_KV"
-id = "REPLACE_WITH_STAGING_KV_ID"
+id = "120664b3dd504dcd8191241c224f4efb"
 
 [env.staging.ai]
 binding = "AI"
@@ -64,26 +67,29 @@ binding = "AI"
 # ---------------------------------------------------------------------------
 [env.production]
 name = "jobi-api-prod"
+workers_dev = true
 
 [env.production.vars]
 APP_NAME = "Jobi AI"
 APP_ENV = "production"
-APP_ORIGIN = "https://jobi-web.pages.dev"
+APP_ORIGIN = "https://jobi-web-efe.pages.dev"
 AUTH_DEV_MODE = "false"
+OWNER_EMAIL = "avivashke95@gmail.com"
 
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "jobi-db-prod"
-database_id = "REPLACE_WITH_PROD_D1_ID"
+database_id = "03ad4a79-6e33-416e-bc85-02f772154299"
 migrations_dir = "migrations"
 
-[[env.production.r2_buckets]]
-binding = "DOCS_BUCKET"
-bucket_name = "jobi-docs-prod"
+# Once R2 is enabled in Cloudflare Dashboard, create `jobi-docs-prod` and uncomment:
+# [[env.production.r2_buckets]]
+# binding = "DOCS_BUCKET"
+# bucket_name = "jobi-docs-prod"
 
 [[env.production.kv_namespaces]]
 binding = "CACHE_KV"
-id = "REPLACE_WITH_PROD_KV_ID"
+id = "db0f9a43679a46838e3cb5676a16d019"
 
 [env.production.ai]
 binding = "AI"

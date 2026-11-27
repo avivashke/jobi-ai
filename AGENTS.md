@@ -95,3 +95,14 @@ Before declaring any phase complete:
 - [ ] **Phase 4**: Tailored CV + cover letter generator, truthfulness checker (claim -> KB source), Hebrew RTL PDF/DOCX rendering.
 - [ ] **Phase 5**: Approval state machine (Durable Object), in-app + web push notifications, `apps/wa-bridge` (Baileys, own-chat only, safety caps, Cloudflare Tunnel).
 - [ ] **Phase 6**: Submission methods (Gmail via Apps Script, Playwright public ATS runner, Assisted Apply), reply detection, Autopilot guardrails, tracking dashboard, hardening & Playwright E2E.
+
+## 7. Provisioned Cloudflare Resources (Do Not Touch Pre-Existing Account Resources)
+
+- **Account**: `Avivashke95@gmail.com's Account` (never touch pre-existing `gefen-ai-app`, `alta-db`, `claimai-*`, or `lamdaa.org`).
+- **Web PWA (Cloudflare Pages)**: `jobi-web`
+  - Production: `https://jobi-web-efe.pages.dev` (same-origin `/api/*` via Pages Function + Service Binding to `jobi-api-prod`)
+  - Staging: `https://staging.jobi-web-efe.pages.dev` (Service Binding to `jobi-api-staging`)
+- **API Workers**: `jobi-api-prod`, `jobi-api-staging`
+- **D1 Databases**: `jobi-db-prod`, `jobi-db-staging`
+- **KV Namespaces**: `jobi-cache-prod`, `jobi-cache-staging`
+- **R2 Storage**: Not yet activated on this free account (`code: 10042`); Phase 1 uses the built-in D1 inline fallback (`<= 2 MB`). Once R2 is activated in Cloudflare Dashboard, create `jobi-docs-staging` / `jobi-docs-prod` and uncomment `r2_buckets` in `apps/api/wrangler.toml`.

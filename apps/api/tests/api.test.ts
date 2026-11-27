@@ -289,7 +289,8 @@ Hebrew (Native), English (Fluent)
     );
     expect(signedRes.status).toBe(200);
     const { url: signedUrl } = (await signedRes.json()) as { url: string };
-    const dlRes = await app.request(signedUrl, {}, env);
+    expect(signedUrl.startsWith("/api/documents/")).toBe(true);
+    const dlRes = await app.request(`http://localhost:8787${signedUrl}`, {}, env);
     expect(dlRes.status).toBe(200);
     expect(await dlRes.text()).toBe(cvV1);
 

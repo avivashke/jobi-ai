@@ -135,16 +135,23 @@ authRoutes.post(
     const appOrigin = (c.env.APP_ORIGIN ?? "http://localhost:5173").replace(/\/+$/, "");
     const devMode = isDevAuthEnabled(c.env);
 
+    if (!devMode) {
+      return c.json(
+        {
+          error:
+            "Magic-link email delivery activates in Phase 3 (Apps Script). For Phase 1 production access, enable Cloudflare Access (Zero Trust) on this Pages domain or run locally with AUTH_DEV_MODE=true.",
+          code: "EMAIL_TRANSPORT_NOT_CONFIGURED",
+        },
+        503,
+      );
+    }
+
     return c.json({
       sent: true,
       expiresAt: expiresAt.toISOString(),
       // Only surfaced in local dev mode (never in production) so local verification works without SMTP.
-      ...(devMode
-        ? {
-            devToken: rawToken,
-            devMagicUrl: `${appOrigin}/?magic_token=${encodeURIComponent(rawToken)}`,
-          }
-        : {}),
+      devToken: rawToken,
+      devMagicUrl: `${appOrigin}/?magic_token=${encodeURIComponent(rawToken)}`,
     });
   },
 );

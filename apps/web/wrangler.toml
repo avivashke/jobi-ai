@@ -1,0 +1,12 @@
+name = "jobi-web"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "dist"
+
+[[services]]
+binding = "API"
+service = "jobi-api-prod"
+
+[env.preview]
+[[env.preview.services]]
+binding = "API"
+service = "jobi-api-staging"

@@ -761,8 +761,7 @@ documentRoutes.post("/:id/signed-url", async (c) => {
     ttlSeconds,
   );
 
-  const reqUrl = new URL(c.req.url);
-  const url = `${reqUrl.origin}/api/documents/${encodeURIComponent(id)}/download?uid=${encodeURIComponent(user.id)}&exp=${expiresAt}&token=${encodeURIComponent(token)}`;
+  const url = `/api/documents/${encodeURIComponent(id)}/download?uid=${encodeURIComponent(user.id)}&exp=${expiresAt}&token=${encodeURIComponent(token)}`;
 
   return c.json({
     url,
