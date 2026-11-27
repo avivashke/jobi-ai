@@ -10,6 +10,12 @@ APP_ORIGIN = "http://localhost:5173"
 AUTH_DEV_MODE = "true"
 OWNER_EMAIL = "owner@jobi.local"
 
+# Phase 2 — Free LLM router.
+# Cloudflare Workers AI needs no key: it uses the [ai] binding below.
+# Optional free providers are Worker secrets (wrangler secret put ... --env production),
+# never values in this file: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY,
+# OLLAMA_BASE_URL (+ optional OLLAMA_TUNNEL_SECRET, *_MODEL overrides).
+
 # Local development bindings (emulated locally by wrangler --local).
 [[d1_databases]]
 binding = "DB"
@@ -27,6 +33,9 @@ id = "00000000000000000000000000000001"
 
 [ai]
 binding = "AI"
+# Workers AI has no local emulator; `remote = true` lets `wrangler dev` call the
+# owner's free Workers AI allowance instead of failing with "Binding AI needs to be run remotely".
+remote = true
 
 # ---------------------------------------------------------------------------
 # Staging environment
@@ -61,6 +70,7 @@ id = "120664b3dd504dcd8191241c224f4efb"
 
 [env.staging.ai]
 binding = "AI"
+remote = true
 
 # ---------------------------------------------------------------------------
 # Production environment
@@ -93,6 +103,7 @@ id = "db0f9a43679a46838e3cb5676a16d019"
 
 [env.production.ai]
 binding = "AI"
+remote = true
 
 # Future phases (3-6) will bind:
 # - Queues (with D1 fallback) for async email/job parsing

@@ -51,6 +51,12 @@ corepack pnpm lint
 # Run all unit + integration tests
 corepack pnpm -r test
 
+# Golden Hebrew/English LLM eval (deterministic harness always runs)
+corepack pnpm --filter @jobi/shared eval:golden
+
+# Same eval against live free providers (needs GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY / OLLAMA_BASE_URL)
+RUN_GOLDEN_EVAL=1 corepack pnpm --filter @jobi/shared eval:golden
+
 # Production build across all workspaces
 corepack pnpm -r build
 
@@ -90,11 +96,29 @@ Before declaring any phase complete:
 ## 6. Phase Progress Tracker
 
 - [x] **Phase 1 (Complete)**: Monorepo scaffold, Cloudflare Access + Magic Link auth, Upload Center (R2 + fallback), DOCX/PDF/TXT parsing, Career Knowledge Base (STAR achievements, roles, skills, education, languages, form answers, conflict detection & resolution), CV Version Library with version diff, Hebrew RTL / English LTR PWA UI.
-- [ ] **Phase 2**: Free LLM Router (Workers AI, Gemini free tier, OpenAI-compatible free providers, Ollama via Tunnel), PII redaction pipeline, golden Hebrew+English eval script, Career Coach chat with one-tap KB suggestions.
+- [x] **Phase 2 (Complete)**: Free LLM Router (`packages/shared/src/llm/router.ts`: Workers AI, Gemini free tier, Groq/OpenRouter OpenAI-compatible, Ollama via Tunnel; task chains, 429 cooldown + resume time, redacted prompt cache, cheap-first confidence escalation, Zod validation with one repair retry, embeddings + cosine fallback), bilingual golden eval (`packages/shared/evals`, gated live run), and Career Coach chat (`/api/coach/*`, D1 `coach_*`/`kb_preferences`/`llm_usage_daily`) with one-tap KB suggestions, per-provider status panel, and strict `localOnly` privacy routing.
 - [ ] **Phase 3**: Mailbox Agent (`apps/mail-script` Apps Script + IMAP/Email Routing docs, Gmail filter XML, parser, job extraction, dedupe, Search Profiles, two-stage matching & scoring).
 - [ ] **Phase 4**: Tailored CV + cover letter generator, truthfulness checker (claim -> KB source), Hebrew RTL PDF/DOCX rendering.
 - [ ] **Phase 5**: Approval state machine (Durable Object), in-app + web push notifications, `apps/wa-bridge` (Baileys, own-chat only, safety caps, Cloudflare Tunnel).
 - [ ] **Phase 6**: Submission methods (Gmail via Apps Script, Playwright public ATS runner, Assisted Apply), reply detection, Autopilot guardrails, tracking dashboard, hardening & Playwright E2E.
+
+## 6.1 Phase 2 API Surface (Career Coach & Free LLM Router)
+
+| Method & path | Purpose |
+| :--- | :--- |
+| `GET /api/coach/status` | Provider chains, configured/exhausted state, next resume time, today's calls/cache hits/PII redactions |
+| `GET/POST /api/coach/sessions` | List / create coaching sessions (mode, focus role, pasted job, `localOnly`, language) |
+| `GET/DELETE /api/coach/sessions/:id` | Thread with messages + suggestions / delete session |
+| `POST /api/coach/sessions/:id/messages` | Chat turn: KB-grounded system prompt, router call, stored assistant reply + proposed KB changes |
+| `POST /api/coach/suggestions/:id/accept` | Apply one validated KB change (achievement / skill / conflict / preference) and audit it |
+| `POST /api/coach/suggestions/:id/dismiss` | Discard a proposal without touching the KB |
+
+Rules that must not regress:
+- Suggestions are **never** applied automatically; the KB only changes through `accept`, which re-validates the stored payload with Zod and checks `roleId` ownership.
+- Accepted facts are stored as `verified = 0` (pending verification) so the truthfulness checker still gates generated documents.
+- `localOnly` filters the chain to `ollama` + `workers_ai` before any request leaves the Worker.
+- Provider keys are Worker secrets only: `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `OLLAMA_BASE_URL`, optional `OLLAMA_TUNNEL_SECRET` and `*_MODEL` overrides. Workers AI uses the `[ai]` binding.
+- Response cache is per-isolate memory; only PII-redacted prompts/outputs may be cached. KV carries quota flags only (429 writes).
 
 ## 7. Provisioned Cloudflare Resources (Do Not Touch Pre-Existing Account Resources)
 
@@ -106,3 +130,5 @@ Before declaring any phase complete:
 - **D1 Databases**: `jobi-db-prod`, `jobi-db-staging`
 - **KV Namespaces**: `jobi-cache-prod`, `jobi-cache-staging`
 - **R2 Storage**: Not yet activated on this free account (`code: 10042`); Phase 1 uses the built-in D1 inline fallback (`<= 2 MB`). Once R2 is activated in Cloudflare Dashboard, create `jobi-docs-staging` / `jobi-docs-prod` and uncomment `r2_buckets` in `apps/api/wrangler.toml`.
+- **Phase 2 migration**: `apps/api/migrations/0002_phase2_coach.sql` (`coach_sessions`, `coach_messages`, `coach_suggestions`, `kb_preferences`, `llm_usage_daily`) must be applied locally (`db:migrate:local`) and remotely (`db:migrate:staging`, `db:migrate:prod`) before deploying the coach routes.
+- **Phase 2 secrets**: optional free providers are set per environment with `wrangler secret put GEMINI_API_KEY|GROQ_API_KEY|OPENROUTER_API_KEY|OLLAMA_BASE_URL --env production`. Never add them to `wrangler.toml`, `.dev.vars` in git, or the repo.

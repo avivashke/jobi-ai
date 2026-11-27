@@ -19,7 +19,13 @@ import {
 import { useI18n } from "../i18n/I18nContext.js";
 import { Bdi } from "./Bdi.js";
 
-export type AppPage = "overview" | "upload" | "cv-library" | "kb" | "settings";
+export type AppPage =
+  | "overview"
+  | "upload"
+  | "cv-library"
+  | "kb"
+  | "coach"
+  | "settings";
 
 interface LayoutProps {
   activePage: AppPage;
@@ -51,6 +57,7 @@ export function Layout({
     { id: "overview", label: t.nav.overview, icon: Compass },
     { id: "upload", label: t.nav.upload, icon: UploadCloud },
     { id: "cv-library", label: t.nav.cvLibrary, icon: FileDiff },
+    { id: "coach", label: t.nav.coach, icon: MessageSquare },
     {
       id: "kb",
       label: t.nav.kb,
@@ -61,7 +68,6 @@ export function Layout({
   ];
 
   const upcomingItems = [
-    { label: t.nav.coach, icon: MessageSquare },
     { label: t.nav.mailbox, icon: Inbox },
     { label: t.nav.jobs, icon: Briefcase },
     { label: t.nav.approvals, icon: CheckCircle2 },
@@ -231,7 +237,7 @@ export function Layout({
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur"
       >
-        <div className="grid grid-cols-5 h-16">
+        <div className="grid grid-cols-6 h-16">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activePage === item.id;
@@ -253,7 +259,7 @@ export function Layout({
                     </span>
                   )}
                 </div>
-                <span className="truncate max-w-[70px]">{item.label}</span>
+                <span className="truncate max-w-[60px]">{item.label}</span>
               </button>
             );
           })}

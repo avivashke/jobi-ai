@@ -6,6 +6,7 @@ import { resolveAuthMiddleware } from "./middleware/auth.js";
 import { securityHeadersMiddleware } from "./middleware/security.js";
 import { accountRoutes } from "./routes/account.js";
 import { authRoutes } from "./routes/auth.js";
+import { coachRoutes } from "./routes/coach.js";
 import { documentRoutes } from "./routes/documents.js";
 import { kbRoutes } from "./routes/kb.js";
 
@@ -29,7 +30,7 @@ export function createApp(): Hono<AppEnv> {
         status: dbOk ? "ok" : "degraded",
         app: c.env.APP_NAME ?? "Jobi AI",
         env: c.env.APP_ENV ?? "development",
-        phase: 1,
+        phase: 2,
         bindings: {
           d1: dbOk,
           r2: Boolean(c.env.DOCS_BUCKET),
@@ -51,6 +52,7 @@ export function createApp(): Hono<AppEnv> {
   app.route("/api/auth", authRoutes);
   app.route("/api/documents", documentRoutes);
   app.route("/api/kb", kbRoutes);
+  app.route("/api/coach", coachRoutes);
   app.route("/api/account", accountRoutes);
 
   app.notFound((c) => {

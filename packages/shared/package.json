@@ -12,6 +12,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "eval:golden": "vitest run tests/golden-eval.test.ts",
     "build": "tsc --noEmit"
   },
   "dependencies": {

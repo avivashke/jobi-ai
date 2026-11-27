@@ -19,6 +19,12 @@ import type {
   KbRoleUpdate,
   KbSkillCreate,
   Language,
+  LlmRouterStatusResponse,
+  CoachMessage,
+  CoachMessageSend,
+  CoachSession,
+  CoachSessionCreate,
+  CoachSuggestion,
   SignedUrlResponse,
   User,
 } from "@jobi/shared";
@@ -70,6 +76,29 @@ export interface UploadResultItem {
     educationAdded: number;
     languagesAdded: number;
     conflictsRaised: number;
+  };
+}
+
+export interface CoachSessionDetail {
+  session: CoachSession;
+  messages: CoachMessage[];
+  suggestions: CoachSuggestion[];
+  openingHint: string;
+}
+
+export interface CoachSendResponse {
+  userMessage: CoachMessage;
+  assistantMessage: CoachMessage;
+  followUpQuestions: string[];
+  meta: {
+    provider: string;
+    model: string;
+    cached: boolean;
+    escalated: boolean;
+    repaired: boolean;
+    latencyMs: number;
+    piiRedactedCount: number;
+    localOnly: boolean;
   };
 }
 
@@ -262,6 +291,37 @@ export const api = {
     requestJson<{ ok: boolean; status: string; resolvedValue: string | null }>(
       `/api/kb/conflicts/${encodeURIComponent(id)}/resolve`,
       { method: "POST", body: JSON.stringify(payload) },
+    ),
+
+  // Career Coach (Phase 2)
+  getCoachStatus: () => requestJson<LlmRouterStatusResponse>("/api/coach/status"),
+  listCoachSessions: () =>
+    requestJson<{ sessions: CoachSession[] }>("/api/coach/sessions"),
+  createCoachSession: (payload: CoachSessionCreate) =>
+    requestJson<{ session: CoachSession; openingHint: string }>("/api/coach/sessions", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getCoachSession: (id: string) =>
+    requestJson<CoachSessionDetail>(`/api/coach/sessions/${encodeURIComponent(id)}`),
+  deleteCoachSession: (id: string) =>
+    requestJson<{ ok: boolean }>(`/api/coach/sessions/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+  sendCoachMessage: (id: string, payload: CoachMessageSend) =>
+    requestJson<CoachSendResponse>(
+      `/api/coach/sessions/${encodeURIComponent(id)}/messages`,
+      { method: "POST", body: JSON.stringify(payload) },
+    ),
+  acceptCoachSuggestion: (id: string) =>
+    requestJson<{ ok: boolean; status: string; appliedEntityId: string | null }>(
+      `/api/coach/suggestions/${encodeURIComponent(id)}/accept`,
+      { method: "POST", body: JSON.stringify({}) },
+    ),
+  dismissCoachSuggestion: (id: string) =>
+    requestJson<{ ok: boolean; status: string; appliedEntityId: string | null }>(
+      `/api/coach/suggestions/${encodeURIComponent(id)}/dismiss`,
+      { method: "POST", body: JSON.stringify({}) },
     ),
 
   // Account & Audit

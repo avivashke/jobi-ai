@@ -14,6 +14,18 @@ export interface AppBindings {
   ENCRYPTION_KEY?: string;
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
+  // Phase 2 — free LLM router providers (set as Worker secrets, never in git).
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  GROQ_API_KEY?: string;
+  GROQ_MODEL?: string;
+  OPENROUTER_API_KEY?: string;
+  OPENROUTER_MODEL?: string;
+  OLLAMA_BASE_URL?: string;
+  OLLAMA_MODEL?: string;
+  OLLAMA_TUNNEL_SECRET?: string;
+  WORKERS_AI_CHAT_MODEL?: string;
+  WORKERS_AI_FAST_MODEL?: string;
 }
 
 export interface AppVariables {

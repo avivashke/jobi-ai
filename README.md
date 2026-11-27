@@ -37,6 +37,34 @@ corepack pnpm --filter @jobi/web dev
 
 Open `http://localhost:5173`. With `AUTH_DEV_MODE=true` in `apps/api/.dev.vars`, you can sign in with one click or via a local Magic Link.
 
+## Phase 2 — Free LLM Router & Career Coach
+
+The Career Coach is a grounded career interview, not a generic chatbot:
+
+- **Free multi-provider router** — Cloudflare Workers AI, Google Gemini free tier, Groq/OpenRouter free models, and local Ollama over a Cloudflare Tunnel, with task-specific fallback chains, `429` quota backoff (shown as a resume time in the UI), redacted prompt caching, cheap-first confidence escalation, and automatic Zod-schema repair retries.
+- **Privacy pipeline** — emails, phones, Israeli IDs and addresses are redacted locally before any external provider sees a prompt, then restored locally in the reply. Sessions marked *local-only* never leave Cloudflare Workers AI / Ollama.
+- **One-tap KB suggestions** — every proposed achievement, skill, conflict or search preference arrives as a reviewable card. Nothing is written to the Knowledge Base until you approve it, and accepted facts stay marked *pending verification*.
+- **Golden bilingual eval** — deterministic Hebrew/English truthfulness cases run in CI; the same set can be scored against real free providers.
+
+```bash
+# Deterministic harness (always safe, no network)
+corepack pnpm --filter @jobi/shared eval:golden
+
+# Live scoring with any configured free provider key
+RUN_GOLDEN_EVAL=1 corepack pnpm --filter @jobi/shared eval:golden
+```
+
+Optional free provider secrets (Workers AI needs none — it uses the `[ai]` binding):
+
+```bash
+corepack pnpm --filter @jobi/api exec wrangler secret put GEMINI_API_KEY --env production
+corepack pnpm --filter @jobi/api exec wrangler secret put GROQ_API_KEY --env production
+corepack pnpm --filter @jobi/api exec wrangler secret put OPENROUTER_API_KEY --env production
+corepack pnpm --filter @jobi/api exec wrangler secret put OLLAMA_BASE_URL --env production   # https://<tunnel>.trycloudflare.com
+```
+
+Apply the Phase 2 migration before deploying the coach routes: `db:migrate:local`, then `db:migrate:staging` / `db:migrate:prod`.
+
 ## Verification
 
 ```bash

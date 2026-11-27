@@ -7,3 +7,11 @@ APP_ORIGIN=http://localhost:5173
 # Optional Cloudflare Access (Zero Trust) production settings:
 # CF_ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com
 # CF_ACCESS_AUD=your-access-application-audience-tag
+
+# Phase 2 — free LLM router. Cloudflare Workers AI works through the local [ai] binding.
+# Add any of these to widen the fallback chain (all optional, all free tiers):
+# GEMINI_API_KEY=
+# GROQ_API_KEY=
+# OPENROUTER_API_KEY=
+# OLLAMA_BASE_URL=https://your-tunnel.trycloudflare.com
+# OLLAMA_TUNNEL_SECRET=

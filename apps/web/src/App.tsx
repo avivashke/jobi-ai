@@ -11,6 +11,7 @@ import { Layout } from "./components/Layout.js";
 import type { AppPage } from "./components/Layout.js";
 import { I18nProvider, useI18n } from "./i18n/I18nContext.js";
 import { ApiClientError, api } from "./lib/api.js";
+import { CareerCoachPage } from "./pages/CareerCoachPage.js";
 import { CvLibraryPage } from "./pages/CvLibraryPage.js";
 import { KnowledgeBasePage } from "./pages/KnowledgeBasePage.js";
 import { OverviewPage } from "./pages/OverviewPage.js";
@@ -173,6 +174,9 @@ function AppShell() {
           )}
           {activePage === "kb" && (
             <KnowledgeBasePage kb={kb} onRefresh={loadWorkspaceData} />
+          )}
+          {activePage === "coach" && (
+            <CareerCoachPage kb={kb} onKbChanged={() => void loadWorkspaceData()} />
           )}
           {activePage === "settings" && (
             <SettingsPage
