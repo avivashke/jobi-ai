@@ -5,6 +5,7 @@ export * from "./schemas/kb.js";
 export * from "./schemas/llm.js";
 export * from "./privacy/pii.js";
 export * from "./crypto/index.js";
+export * from "./crypto/password.js";
 export * from "./parser/docx.js";
 export * from "./parser/pdf.js";
 export * from "./parser/text.js";

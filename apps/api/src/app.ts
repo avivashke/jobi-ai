@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { AppEnv } from "./env.js";
-import { isDevAuthEnabled } from "./env.js";
+import { isDevAuthEnabled, isPublicSignupEnabled } from "./env.js";
 import { logError } from "./lib/logger.js";
 import { resolveAuthMiddleware } from "./middleware/auth.js";
 import { securityHeadersMiddleware } from "./middleware/security.js";
@@ -42,6 +42,8 @@ export function createApp(): Hono<AppEnv> {
             c.env.CF_ACCESS_TEAM_DOMAIN && c.env.CF_ACCESS_AUD,
           ),
           devModeEnabled: isDevAuthEnabled(c.env),
+          passwordAuthEnabled: true,
+          registrationEnabled: isPublicSignupEnabled(c.env),
         },
         timestamp: new Date().toISOString(),
       },

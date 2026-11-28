@@ -142,7 +142,11 @@ export const resolveAuthMiddleware: MiddlewareHandler<AppEnv> = async (c, next) 
             c.set("user", mapUserRow(row));
             c.set(
               "authMethod",
-              row.auth_method === "dev_mode" ? "dev_mode" : "magic_link",
+              row.auth_method === "dev_mode"
+                ? "dev_mode"
+                : row.auth_method === "password"
+                  ? "password"
+                  : "magic_link",
             );
           }
         }

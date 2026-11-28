@@ -1,3 +1,4 @@
+import { DEFAULT_PASSWORD_ITERATIONS, clampPasswordIterations } from "@jobi/shared";
 import type { AuthMode, User } from "@jobi/shared";
 
 export interface AppBindings {
@@ -9,6 +10,9 @@ export interface AppBindings {
   APP_ENV?: string;
   APP_ORIGIN?: string;
   AUTH_DEV_MODE?: string;
+  AUTH_BOOTSTRAP_TOKEN?: string;
+  ALLOW_PUBLIC_SIGNUP?: string;
+  PASSWORD_KDF_ITERATIONS?: string;
   OWNER_EMAIL?: string;
   SESSION_SECRET?: string;
   ENCRYPTION_KEY?: string;
@@ -61,4 +65,19 @@ export function getEncryptionKey(env: AppBindings): string {
 
 export function isDevAuthEnabled(env: AppBindings): boolean {
   return env.AUTH_DEV_MODE === "true" && env.APP_ENV !== "production";
+}
+
+/**
+ * Email + password accounts are the primary sign-in path and open to every user.
+ * Set `ALLOW_PUBLIC_SIGNUP="false"` to close self-service registration again.
+ */
+export function isPublicSignupEnabled(env: AppBindings): boolean {
+  return env.ALLOW_PUBLIC_SIGNUP !== "false";
+}
+
+export function getPasswordIterations(env: AppBindings): number {
+  const configured = Number(env.PASSWORD_KDF_ITERATIONS);
+  return configured > 0
+    ? clampPasswordIterations(configured)
+    : DEFAULT_PASSWORD_ITERATIONS;
 }

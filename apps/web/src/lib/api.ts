@@ -105,6 +105,26 @@ export interface CoachSendResponse {
 export const api = {
   // Auth
   getAuthStatus: () => requestJson<AuthStatus>("/api/auth/status"),
+  register: (payload: {
+    email: string;
+    password: string;
+    displayName?: string;
+    preferredLocale?: Language;
+  }) =>
+    requestJson<{ authenticated: boolean; user: User }>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  passwordLogin: (email: string, password: string) =>
+    requestJson<{ authenticated: boolean; user: User }>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    requestJson<{ ok: boolean }>("/api/auth/password", {
+      method: "POST",
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
   requestMagicLink: (email: string) =>
     requestJson<{ sent: boolean; expiresAt: string; devToken?: string; devMagicUrl?: string }>(
       "/api/auth/magic-link",

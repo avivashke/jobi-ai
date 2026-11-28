@@ -96,11 +96,29 @@ Before declaring any phase complete:
 ## 6. Phase Progress Tracker
 
 - [x] **Phase 1 (Complete)**: Monorepo scaffold, Cloudflare Access + Magic Link auth, Upload Center (R2 + fallback), DOCX/PDF/TXT parsing, Career Knowledge Base (STAR achievements, roles, skills, education, languages, form answers, conflict detection & resolution), CV Version Library with version diff, Hebrew RTL / English LTR PWA UI.
+- [x] **Phase 2.5 — Multi-user accounts (Complete)**: self-service email + password sign-up for any user, PBKDF2-HMAC-SHA256 password hashing (per-user salt + iteration count, `packages/shared/src/crypto/password.ts`), per-account session cookies, brute-force lockout, password change with other-session revocation, owner bootstrap token, and `ALLOW_PUBLIC_SIGNUP` switch. Migration `apps/api/migrations/0003_multi_user_auth.sql`.
 - [x] **Phase 2 (Complete)**: Free LLM Router (`packages/shared/src/llm/router.ts`: Workers AI, Gemini free tier, Groq/OpenRouter OpenAI-compatible, Ollama via Tunnel; task chains, 429 cooldown + resume time, redacted prompt cache, cheap-first confidence escalation, Zod validation with one repair retry, embeddings + cosine fallback), bilingual golden eval (`packages/shared/evals`, gated live run), and Career Coach chat (`/api/coach/*`, D1 `coach_*`/`kb_preferences`/`llm_usage_daily`) with one-tap KB suggestions, per-provider status panel, and strict `localOnly` privacy routing.
 - [ ] **Phase 3**: Mailbox Agent (`apps/mail-script` Apps Script + IMAP/Email Routing docs, Gmail filter XML, parser, job extraction, dedupe, Search Profiles, two-stage matching & scoring).
 - [ ] **Phase 4**: Tailored CV + cover letter generator, truthfulness checker (claim -> KB source), Hebrew RTL PDF/DOCX rendering.
 - [ ] **Phase 5**: Approval state machine (Durable Object), in-app + web push notifications, `apps/wa-bridge` (Baileys, own-chat only, safety caps, Cloudflare Tunnel).
 - [ ] **Phase 6**: Submission methods (Gmail via Apps Script, Playwright public ATS runner, Assisted Apply), reply detection, Autopilot guardrails, tracking dashboard, hardening & Playwright E2E.
+
+## 6.0 Auth API Surface (Multi-user accounts)
+
+| Method & path | Purpose |
+| :--- | :--- |
+| `GET /api/auth/status` | Session state, `authMode`, `passwordAuthEnabled`, `registrationEnabled` |
+| `POST /api/auth/register` | Self-service sign-up (`ALLOW_PUBLIC_SIGNUP`, default on) → 201 + session cookie |
+| `POST /api/auth/login` | Email + password sign-in; generic 401, 429 after 8 failures (15 min lock) |
+| `POST /api/auth/password` | Authenticated password change; revokes every other session |
+| `POST /api/auth/bootstrap` | One-time owner password claim, requires `AUTH_BOOTSTRAP_TOKEN` header `x-bootstrap-token`; disabled when the secret is unset |
+| `POST /api/auth/logout` | Revokes the current session |
+
+Rules that must not regress:
+- Passwords are only ever stored as PBKDF2-HMAC-SHA256 (`hash`, `salt`, `iterations` columns) — never plaintext, never logged.
+- Every table read/write stays scoped by `user_id`; there is no shared workspace between accounts.
+- Magic-link email delivery is still Phase 3: `POST /api/auth/magic-link` returns 503 `EMAIL_TRANSPORT_NOT_CONFIGURED` (before writing a token row) outside dev mode.
+- `AUTH_DEV_MODE=true` remains local-only (`APP_ENV !== "production"`) for one-click dev login.
 
 ## 6.1 Phase 2 API Surface (Career Coach & Free LLM Router)
 
@@ -130,5 +148,6 @@ Rules that must not regress:
 - **D1 Databases**: `jobi-db-prod`, `jobi-db-staging`
 - **KV Namespaces**: `jobi-cache-prod`, `jobi-cache-staging`
 - **R2 Storage**: Not yet activated on this free account (`code: 10042`); Phase 1 uses the built-in D1 inline fallback (`<= 2 MB`). Once R2 is activated in Cloudflare Dashboard, create `jobi-docs-staging` / `jobi-docs-prod` and uncomment `r2_buckets` in `apps/api/wrangler.toml`.
+- **Multi-user auth migration**: `apps/api/migrations/0003_multi_user_auth.sql` must be applied before deploying password auth (`db:migrate:staging` / `db:migrate:prod`).
 - **Phase 2 migration**: `apps/api/migrations/0002_phase2_coach.sql` (`coach_sessions`, `coach_messages`, `coach_suggestions`, `kb_preferences`, `llm_usage_daily`) must be applied locally (`db:migrate:local`) and remotely (`db:migrate:staging`, `db:migrate:prod`) before deploying the coach routes.
 - **Phase 2 secrets**: optional free providers are set per environment with `wrangler secret put GEMINI_API_KEY|GROQ_API_KEY|OPENROUTER_API_KEY|OLLAMA_BASE_URL --env production`. Never add them to `wrangler.toml`, `.dev.vars` in git, or the repo.

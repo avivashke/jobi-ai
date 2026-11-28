@@ -49,6 +49,8 @@ APP_NAME = "Jobi AI"
 APP_ENV = "staging"
 APP_ORIGIN = "https://staging.jobi-web-efe.pages.dev"
 AUTH_DEV_MODE = "false"
+# Email + password accounts are the primary sign-in path; set to "false" to close sign-up.
+ALLOW_PUBLIC_SIGNUP = "true"
 OWNER_EMAIL = "avivashke95@gmail.com"
 
 [[env.staging.d1_databases]]
@@ -84,6 +86,8 @@ APP_NAME = "Jobi AI"
 APP_ENV = "production"
 APP_ORIGIN = "https://jobi-web-efe.pages.dev"
 AUTH_DEV_MODE = "false"
+# Email + password accounts are the primary sign-in path; set to "false" to close sign-up.
+ALLOW_PUBLIC_SIGNUP = "true"
 OWNER_EMAIL = "avivashke95@gmail.com"
 
 [[env.production.d1_databases]]

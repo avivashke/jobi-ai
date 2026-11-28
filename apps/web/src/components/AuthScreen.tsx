@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { AuthStatus, User } from "@jobi/shared";
-import { Globe, KeyRound, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { Globe, KeyRound, LogIn, Mail, ShieldCheck, UserPlus } from "lucide-react";
 import { useI18n } from "../i18n/I18nContext.js";
 import { ApiClientError, api } from "../lib/api.js";
 import { Bdi } from "./Bdi.js";
@@ -11,9 +11,23 @@ interface AuthScreenProps {
   onAuthenticated: (user: User) => void;
 }
 
+type Mode = "login" | "register";
+
+/** Mirrors the server-side policy so users get instant feedback (the API stays authoritative). */
+function isStrongEnough(password: string): boolean {
+  const value = password.normalize("NFKC");
+  return value.length >= 10 && /[A-Za-z\u0590-\u05FF]/.test(value) && /\d/.test(value);
+}
+
 export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
   const { t, locale, toggleLocale } = useI18n();
-  const [email, setEmail] = useState("owner@jobi.local");
+  const registrationEnabled = authStatus.registrationEnabled;
+
+  const [mode, setMode] = useState<Mode>("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [token, setToken] = useState("");
   const [devMagicUrl, setDevMagicUrl] = useState<string | null>(null);
   const [magicSent, setMagicSent] = useState(false);
@@ -39,6 +53,73 @@ export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
       .finally(() => setBusy(false));
   }, [onAuthenticated, t.auth.errorInvalid]);
 
+  const describeError = (err: unknown, fallback: string): string => {
+    if (!(err instanceof ApiClientError)) return fallback;
+    switch (err.code) {
+      case "EMAIL_TAKEN":
+        return t.auth.errorEmailTaken;
+      case "INVALID_CREDENTIALS":
+        return t.auth.errorInvalidCredentials;
+      case "ACCOUNT_LOCKED":
+        return t.auth.errorLocked;
+      case "SIGNUP_DISABLED":
+        return t.auth.errorSignupDisabled;
+      case "VALIDATION_ERROR":
+        return t.auth.errorPasswordWeak;
+      default:
+        return err.message || fallback;
+    }
+  };
+
+  const switchMode = (next: Mode) => {
+    if (next === "register" && !registrationEnabled) return;
+    setMode(next);
+    setError(null);
+  };
+
+  const handlePasswordSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setError(t.auth.errorEmailRequired);
+      return;
+    }
+    if (!password) {
+      setError(t.auth.errorInvalid);
+      return;
+    }
+    if (mode === "register") {
+      if (!isStrongEnough(password)) {
+        setError(t.auth.errorPasswordWeak);
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError(t.auth.errorPasswordMismatch);
+        return;
+      }
+    }
+
+    setBusy(true);
+    try {
+      const res =
+        mode === "register"
+          ? await api.register({
+              email: trimmedEmail,
+              password,
+              displayName: displayName.trim() || undefined,
+              preferredLocale: locale,
+            })
+          : await api.passwordLogin(trimmedEmail, password);
+      onAuthenticated(res.user);
+    } catch (err) {
+      setError(describeError(err, t.auth.errorInvalid));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleRequestMagicLink = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -53,7 +134,7 @@ export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
         setDevMagicUrl(res.devMagicUrl);
       }
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : t.auth.errorInvalid);
+      setError(describeError(err, t.auth.errorInvalid));
     } finally {
       setBusy(false);
     }
@@ -87,37 +168,69 @@ export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
     }
   };
 
+  const isRegister = mode === "register";
+  const heading = isRegister ? t.auth.registerTitle : t.auth.title;
+  const subheading = isRegister ? t.auth.registerSubtitle : t.auth.subtitle;
+
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-slate-50 via-white to-indigo-50/40 flex flex-col">
-      <header className="w-full max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-slate-900 text-indigo-300 flex items-center justify-center shadow-sm">
-            <Sparkles className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <span className="font-bold text-slate-900 text-lg">
-            <Bdi>{t.appName}</Bdi>
+    <div className="min-h-dvh bg-slate-50 flex flex-col">
+      <header className="flex items-center justify-between px-4 py-3">
+        <span className="text-sm font-semibold text-slate-900">{t.appName}</span>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+            {t.phaseBadge}
           </span>
+          <button
+            type="button"
+            onClick={toggleLocale}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+          >
+            <Globe className="w-4 h-4" aria-hidden="true" />
+            <span>{locale === "he" ? t.switchToEnglish : t.switchToHebrew}</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={toggleLocale}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
-        >
-          <Globe className="w-4 h-4" aria-hidden="true" />
-          <span>{locale === "he" ? t.switchToEnglish : t.switchToHebrew}</span>
-        </button>
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-6">
           <div className="space-y-2 text-start">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">
-              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              {t.phaseBadge}
-            </span>
-            <h1 className="text-2xl font-bold text-slate-900">{t.auth.title}</h1>
-            <p className="text-sm text-slate-600 leading-relaxed">{t.auth.subtitle}</p>
+            <h1 className="text-2xl font-bold text-slate-900">{heading}</h1>
+            <p className="text-sm text-slate-600 leading-relaxed">{subheading}</p>
           </div>
+
+          {registrationEnabled && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isRegister}
+                onClick={() => switchMode("login")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                  isRegister
+                    ? "text-slate-600 hover:bg-white/60"
+                    : "bg-white text-slate-900 shadow-sm"
+                }`}
+              >
+                <LogIn className="w-4 h-4" aria-hidden="true" />
+                <span>{t.auth.signInTab}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isRegister}
+                onClick={() => switchMode("register")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                  isRegister
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:bg-white/60"
+                }`}
+              >
+                <UserPlus className="w-4 h-4" aria-hidden="true" />
+                <span>{t.auth.registerTab}</span>
+              </button>
+            </div>
+          )}
 
           {error && (
             <div
@@ -131,9 +244,7 @@ export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
           {authStatus.devModeEnabled && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-3">
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-emerald-950">
-                  {t.auth.devLoginTitle}
-                </p>
+                <p className="text-sm font-semibold text-emerald-950">{t.auth.devLoginTitle}</p>
                 <p className="text-xs text-emerald-800">{t.auth.devLoginDesc}</p>
               </div>
               <button
@@ -148,7 +259,7 @@ export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
             </div>
           )}
 
-          <form onSubmit={handleRequestMagicLink} className="space-y-4">
+          <form onSubmit={handlePasswordSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <label
                 htmlFor="login-email"
@@ -165,6 +276,7 @@ export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
                   id="login-email"
                   type="email"
                   required
+                  autoComplete="email"
                   dir="ltr"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -173,64 +285,160 @@ export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
                 />
               </div>
             </div>
+
+            {isRegister && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="register-name"
+                  className="block text-sm font-medium text-slate-700"
+                >
+                  {t.auth.nameLabel}
+                </label>
+                <input
+                  id="register-name"
+                  type="text"
+                  autoComplete="name"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder={t.auth.namePlaceholder}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="login-password"
+                className="block text-sm font-medium text-slate-700"
+              >
+                {t.auth.passwordLabel}
+              </label>
+              <input
+                id="login-password"
+                type="password"
+                required
+                dir="ltr"
+                autoComplete={isRegister ? "new-password" : "current-password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={t.auth.passwordPlaceholder}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              />
+            </div>
+
+            {isRegister && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="register-password-confirm"
+                  className="block text-sm font-medium text-slate-700"
+                >
+                  {t.auth.confirmPasswordLabel}
+                </label>
+                <input
+                  id="register-password-confirm"
+                  type="password"
+                  required
+                  dir="ltr"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                />
+              </div>
+            )}
+
+            {isRegister && (
+              <p className="text-xs text-slate-500 leading-relaxed">{t.auth.passwordHint}</p>
+            )}
+
             <button
               type="submit"
               disabled={busy}
               className="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 transition cursor-pointer"
             >
-              {busy ? t.auth.sending : t.auth.sendMagicLink}
+              {busy
+                ? isRegister
+                  ? t.auth.registering
+                  : t.auth.signingIn
+                : isRegister
+                  ? t.auth.registerButton
+                  : t.auth.signInButton}
             </button>
           </form>
 
-          {magicSent && (
-            <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 space-y-3">
-              <div>
-                <p className="text-sm font-semibold text-indigo-950">
-                  {t.auth.magicSentTitle}
-                </p>
-                <p className="text-xs text-indigo-800 mt-0.5">{t.auth.magicSentDesc}</p>
-              </div>
-              {devMagicUrl && (
-                <div className="space-y-2">
-                  <p className="text-xs font-medium text-indigo-900">
-                    {t.auth.devMagicLinkReady}
-                  </p>
-                  <a
-                    href={devMagicUrl}
-                    className="inline-flex w-full items-center justify-center rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition"
-                  >
-                    {t.auth.openDevMagicLink}
-                  </a>
-                </div>
-              )}
-              <form onSubmit={handleVerifyToken} className="space-y-2 pt-1">
-                <label
-                  htmlFor="magic-token"
-                  className="block text-xs font-medium text-slate-700"
-                >
-                  {t.auth.orPasteToken}
-                </label>
-                <input
-                  id="magic-token"
-                  type="text"
-                  dir="ltr"
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900"
-                />
-                <button
-                  type="submit"
-                  disabled={busy || !token.trim()}
-                  className="w-full rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-900 disabled:opacity-50 cursor-pointer"
-                >
-                  {t.auth.verifyToken}
-                </button>
-              </form>
-            </div>
+          {registrationEnabled && (
+            <button
+              type="button"
+              onClick={() => switchMode(isRegister ? "login" : "register")}
+              className="w-full text-center text-xs font-medium text-indigo-700 hover:text-indigo-900"
+            >
+              {isRegister ? t.auth.haveAccount : t.auth.noAccountYet}
+            </button>
           )}
 
+          <details className="border-t border-slate-100 pt-4">
+            <summary className="cursor-pointer text-xs font-medium text-slate-600">
+              {t.auth.moreOptions}
+            </summary>
+            <form onSubmit={handleRequestMagicLink} className="mt-3 space-y-3">
+              <button
+                type="submit"
+                disabled={busy || !email.trim()}
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 transition cursor-pointer"
+              >
+                {busy ? t.auth.sending : t.auth.sendMagicLink}
+              </button>
+            </form>
+
+            {magicSent && (
+              <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 space-y-3">
+                <div>
+                  <p className="text-sm font-semibold text-indigo-950">{t.auth.magicSentTitle}</p>
+                  <p className="text-xs text-indigo-800 mt-0.5">{t.auth.magicSentDesc}</p>
+                </div>
+                {devMagicUrl && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-indigo-900">{t.auth.devMagicLinkReady}</p>
+                    <a
+                      href={devMagicUrl}
+                      className="inline-flex w-full items-center justify-center rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition"
+                    >
+                      {t.auth.openDevMagicLink}
+                    </a>
+                  </div>
+                )}
+                <form onSubmit={handleVerifyToken} className="space-y-2 pt-1">
+                  <label
+                    htmlFor="magic-token"
+                    className="block text-xs font-medium text-slate-700"
+                  >
+                    {t.auth.orPasteToken}
+                  </label>
+                  <input
+                    id="magic-token"
+                    type="text"
+                    dir="ltr"
+                    value={token}
+                    onChange={(e) => setToken(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busy || !token.trim()}
+                    className="w-full rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-900 disabled:opacity-50 cursor-pointer"
+                  >
+                    {t.auth.verifyToken}
+                  </button>
+                </form>
+              </div>
+            )}
+          </details>
+
           <p className="text-xs text-slate-500 leading-relaxed border-t border-slate-100 pt-4">
-            {t.auth.cfAccessNote}
+            {t.auth.accountsNote}
+          </p>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            <Bdi>jobi-web-efe.pages.dev</Bdi>
           </p>
         </div>
       </main>
