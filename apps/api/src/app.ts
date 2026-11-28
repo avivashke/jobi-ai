@@ -1,6 +1,10 @@
 import { Hono } from "hono";
 import type { AppEnv } from "./env.js";
-import { isDevAuthEnabled, isPublicSignupEnabled } from "./env.js";
+import {
+  isDevAuthEnabled,
+  isEmailDeliveryConfigured,
+  isPublicSignupEnabled,
+} from "./env.js";
 import { logError } from "./lib/logger.js";
 import { resolveAuthMiddleware } from "./middleware/auth.js";
 import { securityHeadersMiddleware } from "./middleware/security.js";
@@ -9,6 +13,7 @@ import { authRoutes } from "./routes/auth.js";
 import { coachRoutes } from "./routes/coach.js";
 import { documentRoutes } from "./routes/documents.js";
 import { kbRoutes } from "./routes/kb.js";
+import { mailRoutes } from "./routes/mail.js";
 
 export function createApp(): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
@@ -44,6 +49,7 @@ export function createApp(): Hono<AppEnv> {
           devModeEnabled: isDevAuthEnabled(c.env),
           passwordAuthEnabled: true,
           registrationEnabled: isPublicSignupEnabled(c.env),
+          emailDeliveryEnabled: isEmailDeliveryConfigured(c.env),
         },
         timestamp: new Date().toISOString(),
       },
@@ -56,6 +62,7 @@ export function createApp(): Hono<AppEnv> {
   app.route("/api/kb", kbRoutes);
   app.route("/api/coach", coachRoutes);
   app.route("/api/account", accountRoutes);
+  app.route("/api/mail", mailRoutes);
 
   app.notFound((c) => {
     return c.json({ error: "Not found", code: "NOT_FOUND" }, 404);

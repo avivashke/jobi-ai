@@ -1,6 +1,7 @@
 export * from "./schemas/common.js";
 export * from "./schemas/auth.js";
 export * from "./schemas/documents.js";
+export * from "./schemas/email.js";
 export * from "./schemas/kb.js";
 export * from "./schemas/llm.js";
 export * from "./privacy/pii.js";

@@ -28,6 +28,8 @@ function AppShell() {
   const [kb, setKb] = useState<KbFullSnapshot | null>(null);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [loadingData, setLoadingData] = useState(false);
+  const [resendingVerification, setResendingVerification] = useState(false);
+  const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
 
   const loadWorkspaceData = useCallback(async () => {
     setLoadingData(true);
@@ -47,6 +49,14 @@ function AppShell() {
     setLoadingAuth(true);
     setBootError(null);
     try {
+      // Verification links land on the app root with ?verify_token=...
+      const params = new URLSearchParams(window.location.search);
+      const verifyToken = params.get("verify_token");
+      if (verifyToken) {
+        window.history.replaceState({}, "", window.location.pathname);
+        await api.verifyEmail(verifyToken).catch(() => undefined);
+      }
+
       const status = await api.getAuthStatus();
       setAuthStatus(status);
       if (status.authenticated && status.user) {
@@ -86,6 +96,19 @@ function AppShell() {
       } catch {
         // local preference already applied
       }
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setResendingVerification(true);
+    setVerifyNotice(null);
+    try {
+      await api.resendVerification();
+      setVerifyNotice(t.verifyEmail.resent);
+    } catch {
+      setVerifyNotice(t.verifyEmail.resendFailed);
+    } finally {
+      setResendingVerification(false);
     }
   };
 
@@ -146,6 +169,28 @@ function AppShell() {
         void handleLocaleChange(locale === "he" ? "en" : "he")
       }
     >
+      {authStatus.emailDeliveryEnabled && authStatus.emailVerified === false && (
+        <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-0.5 text-start">
+            <p className="text-sm font-semibold text-amber-900">{t.verifyEmail.bannerTitle}</p>
+            <p className="text-xs text-amber-800">{t.verifyEmail.bannerDesc}</p>
+            {verifyNotice && (
+              <p role="status" className="text-xs font-medium text-amber-900">
+                {verifyNotice}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={resendingVerification}
+            onClick={() => void handleResendVerification()}
+            className="rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60 cursor-pointer"
+          >
+            {resendingVerification ? t.verifyEmail.sending : t.verifyEmail.resend}
+          </button>
+        </div>
+      )}
+
       {!kb ? (
         <div className="py-16 text-center text-sm text-slate-500">
           {t.loading}

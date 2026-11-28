@@ -98,6 +98,7 @@ Before declaring any phase complete:
 - [x] **Phase 1 (Complete)**: Monorepo scaffold, Cloudflare Access + Magic Link auth, Upload Center (R2 + fallback), DOCX/PDF/TXT parsing, Career Knowledge Base (STAR achievements, roles, skills, education, languages, form answers, conflict detection & resolution), CV Version Library with version diff, Hebrew RTL / English LTR PWA UI.
 - [x] **Phase 2.5 — Multi-user accounts (Complete)**: self-service email + password sign-up for any user, PBKDF2-HMAC-SHA256 password hashing (per-user salt + iteration count, `packages/shared/src/crypto/password.ts`), per-account session cookies, brute-force lockout, password change with other-session revocation, owner bootstrap token, and `ALLOW_PUBLIC_SIGNUP` switch. Migration `apps/api/migrations/0003_multi_user_auth.sql`.
 - [x] **Phase 2 (Complete)**: Free LLM Router (`packages/shared/src/llm/router.ts`: Workers AI, Gemini free tier, Groq/OpenRouter OpenAI-compatible, Ollama via Tunnel; task chains, 429 cooldown + resume time, redacted prompt cache, cheap-first confidence escalation, Zod validation with one repair retry, embeddings + cosine fallback), bilingual golden eval (`packages/shared/evals`, gated live run), and Career Coach chat (`/api/coach/*`, D1 `coach_*`/`kb_preferences`/`llm_usage_daily`) with one-tap KB suggestions, per-provider status panel, and strict `localOnly` privacy routing.
+- [x] **Phase 3.0 — Real email delivery (Complete)**: every auth email (verification, password reset, magic link) is queued in D1 `email_outbox` and delivered by the Gmail bridge in `apps/mail-script` (Google Apps Script, `GmailApp`, no provider cost, no custom domain), or sent directly through Resend when `RESEND_API_KEY` + `MAIL_FROM_EMAIL` are set. Single-use tokens live in `auth_email_tokens` (hashed, purpose-scoped, 24 h verify / 60 min reset). Migration `apps/api/migrations/0004_email_delivery.sql`.
 - [ ] **Phase 3**: Mailbox Agent (`apps/mail-script` Apps Script + IMAP/Email Routing docs, Gmail filter XML, parser, job extraction, dedupe, Search Profiles, two-stage matching & scoring).
 - [ ] **Phase 4**: Tailored CV + cover letter generator, truthfulness checker (claim -> KB source), Hebrew RTL PDF/DOCX rendering.
 - [ ] **Phase 5**: Approval state machine (Durable Object), in-app + web push notifications, `apps/wa-bridge` (Baileys, own-chat only, safety caps, Cloudflare Tunnel).
@@ -107,17 +108,25 @@ Before declaring any phase complete:
 
 | Method & path | Purpose |
 | :--- | :--- |
-| `GET /api/auth/status` | Session state, `authMode`, `passwordAuthEnabled`, `registrationEnabled` |
+| `GET /api/auth/status` | Session state, `authMode`, `passwordAuthEnabled`, `registrationEnabled`, `emailDeliveryEnabled`, `emailVerified` |
 | `POST /api/auth/register` | Self-service sign-up (`ALLOW_PUBLIC_SIGNUP`, default on) → 201 + session cookie |
 | `POST /api/auth/login` | Email + password sign-in; generic 401, 429 after 8 failures (15 min lock) |
 | `POST /api/auth/password` | Authenticated password change; revokes every other session |
+| `POST /api/auth/verify-email` | Consumes a single-use verification token and stamps `users.email_verified_at` |
+| `POST /api/auth/resend-verification` | Authenticated re-send of the verification email (max 3/hour) |
+| `POST /api/auth/forgot-password` | Starts a reset; always answers `{ok:true}` so accounts cannot be enumerated (503 when no transport is configured) |
+| `POST /api/auth/reset-password` | Consumes the reset token, saves the new password and revokes every session |
+| `POST /api/mail/outbox` / `POST /api/mail/outbox/ack` | Mail bridge only: claims up to 10 pending messages and records delivery results (shared key in `x-jobi-mail-key`, `MAIL_BRIDGE_SECRET`) |
 | `POST /api/auth/bootstrap` | One-time owner password claim, requires `AUTH_BOOTSTRAP_TOKEN` header `x-bootstrap-token`; disabled when the secret is unset |
 | `POST /api/auth/logout` | Revokes the current session |
 
 Rules that must not regress:
 - Passwords are only ever stored as PBKDF2-HMAC-SHA256 (`hash`, `salt`, `iterations` columns) — never plaintext, never logged. Cloudflare Workers rejects PBKDF2 above **100,000** iterations, so 100k is the enforced default and ceiling; brute-force resistance comes from the 8-failure lockout plus IP rate limiting.
 - Every table read/write stays scoped by `user_id`; there is no shared workspace between accounts.
-- Magic-link email delivery is still Phase 3: `POST /api/auth/magic-link` returns 503 `EMAIL_TRANSPORT_NOT_CONFIGURED` (before writing a token row) outside dev mode.
+- Auth email never blocks account creation: messages are written to `email_outbox` first, so a Gmail/Resend outage delays delivery instead of failing sign-up or reset.
+- Email tokens are stored as SHA-256 hashes only, are single-use, and a newer token invalidates the older unconsumed one of the same purpose.
+- `POST /api/auth/magic-link` and `POST /api/auth/forgot-password` return 503 `EMAIL_TRANSPORT_NOT_CONFIGURED` (before writing a token row) when neither `MAIL_BRIDGE_SECRET` nor `RESEND_API_KEY` + `MAIL_FROM_EMAIL` is configured.
+- The bridge endpoints bypass session auth but require the shared key; rotating `MAIL_BRIDGE_SECRET` (and the Apps Script property) revokes the old bridge immediately.
 - `AUTH_DEV_MODE=true` remains local-only (`APP_ENV !== "production"`) for one-click dev login.
 
 ## 6.1 Phase 2 API Surface (Career Coach & Free LLM Router)

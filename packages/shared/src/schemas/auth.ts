@@ -31,6 +31,10 @@ export const AuthStatusSchema = z.object({
   devModeEnabled: z.boolean(),
   passwordAuthEnabled: z.boolean(),
   registrationEnabled: z.boolean(),
+  /** True when the API can actually deliver mail (mail bridge or Resend). */
+  emailDeliveryEnabled: z.boolean(),
+  /** `null` when signed out, otherwise whether the address was confirmed. */
+  emailVerified: z.boolean().nullable(),
   user: UserSchema.nullable(),
 });
 export type AuthStatus = z.infer<typeof AuthStatusSchema>;
@@ -82,6 +86,22 @@ export const MagicLinkVerifySchema = z.object({
   token: z.string().trim().min(16).max(256),
 });
 export type MagicLinkVerify = z.infer<typeof MagicLinkVerifySchema>;
+
+export const EmailVerifySchema = z.object({
+  token: z.string().trim().min(16).max(256),
+});
+export type EmailVerify = z.infer<typeof EmailVerifySchema>;
+
+export const PasswordResetRequestSchema = z.object({
+  email: z.string().trim().email().max(254),
+});
+export type PasswordResetRequest = z.infer<typeof PasswordResetRequestSchema>;
+
+export const PasswordResetSchema = z.object({
+  token: z.string().trim().min(16).max(256),
+  password: PasswordSchema,
+});
+export type PasswordReset = z.infer<typeof PasswordResetSchema>;
 
 export const DevLoginSchema = z.object({
   email: z.string().trim().email().max(254).optional(),

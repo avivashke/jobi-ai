@@ -37,3 +37,6 @@ Thumbs.db
 coverage/
 playwright-report/
 test-results/
+
+# Local bridge secret handed to the Apps Script mail bridge (never commit)
+.mail-bridge-secret.txt

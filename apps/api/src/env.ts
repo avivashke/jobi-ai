@@ -30,6 +30,11 @@ export interface AppBindings {
   OLLAMA_TUNNEL_SECRET?: string;
   WORKERS_AI_CHAT_MODEL?: string;
   WORKERS_AI_FAST_MODEL?: string;
+  // Phase 3.0 — real email delivery (Worker secrets, never in git).
+  MAIL_BRIDGE_SECRET?: string;
+  RESEND_API_KEY?: string;
+  MAIL_FROM_EMAIL?: string;
+  MAIL_FROM_NAME?: string;
 }
 
 export interface AppVariables {
@@ -73,6 +78,31 @@ export function isDevAuthEnabled(env: AppBindings): boolean {
  */
 export function isPublicSignupEnabled(env: AppBindings): boolean {
   return env.ALLOW_PUBLIC_SIGNUP !== "false";
+}
+
+/**
+ * Delivery path for outbound mail:
+ * - `resend` — direct send through the Resend HTTP API (needs a verified domain).
+ * - `outbox` — queue in D1 for the Apps Script/Gmail bridge (`apps/mail-script`).
+ * - `none`   — no transport configured; auth emails cannot be delivered.
+ */
+export type MailTransport = "resend" | "outbox" | "none";
+
+export function getMailTransport(env: AppBindings): MailTransport {
+  if (env.RESEND_API_KEY && env.MAIL_FROM_EMAIL) return "resend";
+  if ((env.MAIL_BRIDGE_SECRET ?? "").length >= 16) return "outbox";
+  return "none";
+}
+
+export function isEmailDeliveryConfigured(env: AppBindings): boolean {
+  return getMailTransport(env) !== "none";
+}
+
+export function getMailFrom(env: AppBindings): { email: string; name: string } {
+  return {
+    email: env.MAIL_FROM_EMAIL ?? "no-reply@jobi.local",
+    name: env.MAIL_FROM_NAME ?? env.APP_NAME ?? "Jobi AI",
+  };
 }
 
 export function getPasswordIterations(env: AppBindings): number {

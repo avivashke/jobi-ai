@@ -3,12 +3,15 @@ import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
   DevLoginSchema,
+  EmailVerifySchema,
   MagicLinkRequestSchema,
   MagicLinkVerifySchema,
   PasswordBootstrapSchema,
   PasswordChangeSchema,
   PasswordLoginSchema,
   PasswordRegisterSchema,
+  PasswordResetRequestSchema,
+  PasswordResetSchema,
   UserPreferencesUpdateSchema,
   generateToken,
   hashPassword,
@@ -22,9 +25,11 @@ import {
   getPasswordIterations,
   getSessionSecret,
   isDevAuthEnabled,
+  isEmailDeliveryConfigured,
   isPublicSignupEnabled,
 } from "../env.js";
 import { recordAudit } from "../lib/audit.js";
+import { sendAuthEmail } from "../lib/email.js";
 import {
   SESSION_COOKIE_NAME,
   ensureUserByEmail,
@@ -36,6 +41,8 @@ import { rateLimit } from "../middleware/security.js";
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14; // 14 days
 const MAGIC_LINK_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const VERIFY_EMAIL_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const RESET_PASSWORD_TTL_MS = 60 * 60 * 1000; // 60 minutes
 
 async function issueSessionCookie(
   c: Context<AppEnv>,
@@ -74,9 +81,90 @@ async function issueSessionCookie(
   });
 }
 
+interface EmailTokenRow {
+  id: string;
+  user_id: string;
+  email: string;
+  expires_at: string;
+  consumed_at: string | null;
+}
+
+/**
+ * Issues a single-use token for an email action (verification / password reset).
+ * Any older unconsumed token of the same purpose is invalidated first, so only the
+ * newest link in the user's inbox can be used.
+ */
+async function createEmailToken(
+  db: D1Database,
+  params: {
+    userId: string;
+    email: string;
+    purpose: "verify_email" | "reset_password";
+    ttlMs: number;
+  },
+): Promise<string> {
+  const rawToken = generateToken(32);
+  const tokenHash = await sha256Hex(rawToken);
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const expiresAt = new Date(now.getTime() + params.ttlMs).toISOString();
+
+  await db
+    .prepare(
+      "UPDATE auth_email_tokens SET consumed_at = ? WHERE user_id = ? AND purpose = ? AND consumed_at IS NULL",
+    )
+    .bind(nowIso, params.userId, params.purpose)
+    .run();
+
+  await db
+    .prepare(
+      `INSERT INTO auth_email_tokens (id, user_id, email, purpose, token_hash, expires_at, consumed_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, ?)`,
+    )
+    .bind(
+      crypto.randomUUID(),
+      params.userId,
+      params.email,
+      params.purpose,
+      tokenHash,
+      expiresAt,
+      nowIso,
+    )
+    .run();
+
+  return rawToken;
+}
+
+/** Consumes a single-use token; returns null when it is unknown, used or expired. */
+async function consumeEmailToken(
+  db: D1Database,
+  params: { token: string; purpose: "verify_email" | "reset_password" },
+): Promise<EmailTokenRow | null> {
+  const tokenHash = await sha256Hex(params.token);
+  const nowIso = new Date().toISOString();
+
+  const row = await db
+    .prepare(
+      `SELECT id, user_id, email, expires_at, consumed_at
+         FROM auth_email_tokens
+        WHERE token_hash = ? AND purpose = ?`,
+    )
+    .bind(tokenHash, params.purpose)
+    .first<EmailTokenRow>();
+
+  if (!row || row.consumed_at || row.expires_at <= nowIso) return null;
+
+  const res = await db
+    .prepare("UPDATE auth_email_tokens SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL")
+    .bind(nowIso, row.id)
+    .run();
+  if ((res.meta?.changes ?? 0) === 0) return null;
+  return row;
+}
+
 export const authRoutes = new Hono<AppEnv>();
 
-authRoutes.get("/status", (c) => {
+authRoutes.get("/status", async (c) => {
   const user = c.get("user");
   const cfEnabled = Boolean(
     c.env.CF_ACCESS_TEAM_DOMAIN && c.env.CF_ACCESS_AUD,
@@ -86,6 +174,14 @@ authRoutes.get("/status", (c) => {
     c.get("authMethod") ??
     (cfEnabled ? "cloudflare_access" : devEnabled ? "dev_mode" : "password");
 
+  let emailVerified: boolean | null = null;
+  if (user) {
+    const row = await c.env.DB.prepare("SELECT email_verified_at FROM users WHERE id = ?")
+      .bind(user.id)
+      .first<{ email_verified_at: string | null }>();
+    emailVerified = Boolean(row?.email_verified_at);
+  }
+
   return c.json({
     authenticated: Boolean(user),
     authMode,
@@ -93,6 +189,8 @@ authRoutes.get("/status", (c) => {
     devModeEnabled: devEnabled,
     passwordAuthEnabled: true,
     registrationEnabled: isPublicSignupEnabled(c.env),
+    emailDeliveryEnabled: isEmailDeliveryConfigured(c.env),
+    emailVerified,
     user,
   });
 });
@@ -119,12 +217,12 @@ authRoutes.post(
     }
 
     const devMode = isDevAuthEnabled(c.env);
-    if (!devMode) {
-      // No mail transport is wired yet (Phase 3), so fail before creating a token row.
+    if (!devMode && !isEmailDeliveryConfigured(c.env)) {
+      // No transport wired, so fail before creating a token row.
       return c.json(
         {
           error:
-            "Magic-link email delivery activates in Phase 3 (Apps Script). Use email + password sign-in, or run locally with AUTH_DEV_MODE=true.",
+            "Email delivery is not configured on this instance. Use email + password sign-in, or run locally with AUTH_DEV_MODE=true.",
           code: "EMAIL_TRANSPORT_NOT_CONFIGURED",
         },
         503,
@@ -160,13 +258,24 @@ authRoutes.post(
     });
 
     const appOrigin = (c.env.APP_ORIGIN ?? "http://localhost:5173").replace(/\/+$/, "");
+    const mail = await sendAuthEmail(c.env, {
+      kind: "magic_link",
+      userId: user.id,
+      email,
+      displayName: user.displayName,
+      locale: user.preferredLocale,
+      token: rawToken,
+      ttlMinutes: MAGIC_LINK_TTL_MS / 60_000,
+    });
 
     return c.json({
-      sent: true,
+      sent: mail.delivery !== "failed",
+      delivery: mail.delivery,
       expiresAt: expiresAt.toISOString(),
-      // Only surfaced in local dev mode (never in production) so local verification works without SMTP.
-      devToken: rawToken,
-      devMagicUrl: `${appOrigin}/?magic_token=${encodeURIComponent(rawToken)}`,
+      // Only surfaced in local dev mode (never in production) so local verification works without a mailbox.
+      ...(devMode
+        ? { devToken: rawToken, devMagicUrl: `${appOrigin}/?magic_token=${encodeURIComponent(rawToken)}` }
+        : {}),
     });
   },
 );
@@ -385,6 +494,22 @@ authRoutes.post(
 
     await issueSessionCookie(c, userId, "password");
 
+    const verifyToken = await createEmailToken(c.env.DB, {
+      userId,
+      email,
+      purpose: "verify_email",
+      ttlMs: VERIFY_EMAIL_TTL_MS,
+    });
+    const verification = await sendAuthEmail(c.env, {
+      kind: "verify_email",
+      userId,
+      email,
+      displayName,
+      locale: preferredLocale,
+      token: verifyToken,
+      ttlMinutes: VERIFY_EMAIL_TTL_MS / 60_000,
+    });
+
     return c.json(
       {
         authenticated: true,
@@ -396,6 +521,11 @@ authRoutes.post(
           createdAt: now,
           updatedAt: now,
         },
+        emailVerification: {
+          delivery: verification.delivery,
+          emailVerified: false,
+        },
+        devVerifyUrl: isDevAuthEnabled(c.env) ? verification.url : undefined,
       },
       201,
     );
@@ -565,6 +695,222 @@ authRoutes.post(
     });
 
     return c.json({ ok: true });
+  },
+);
+
+/** Confirms the address behind a single-use verification link. */
+authRoutes.post(
+  "/verify-email",
+  rateLimit({ keyPrefix: "verify-email", limit: 20, windowMs: 10 * 60_000 }),
+  async (c) => {
+    const parsed = EmailVerifySchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json({ error: "Invalid verification token.", code: "VALIDATION_ERROR" }, 400);
+    }
+
+    const token = await consumeEmailToken(c.env.DB, {
+      token: parsed.data.token,
+      purpose: "verify_email",
+    });
+    if (!token) {
+      return c.json(
+        {
+          error: "This verification link is invalid or has expired.",
+          code: "INVALID_EMAIL_TOKEN",
+        },
+        401,
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+    await c.env.DB.prepare(
+      "UPDATE users SET email_verified_at = ?, updated_at = ? WHERE id = ?",
+    )
+      .bind(nowIso, nowIso, token.user_id)
+      .run();
+
+    await recordAudit(c.env.DB, {
+      userId: token.user_id,
+      action: "auth.email_verified",
+      entityType: "user",
+      entityId: token.user_id,
+      summary: "Confirmed ownership of the account email address.",
+    });
+
+    return c.json({ ok: true, email: token.email, emailVerified: true });
+  },
+);
+
+/** Re-issues the verification email for a signed-in account that has not confirmed yet. */
+authRoutes.post(
+  "/resend-verification",
+  requireAuth,
+  rateLimit({ keyPrefix: "resend-verification", limit: 3, windowMs: 60 * 60_000 }),
+  async (c) => {
+    const user = c.get("user")!;
+    const row = await c.env.DB.prepare("SELECT email_verified_at FROM users WHERE id = ?")
+      .bind(user.id)
+      .first<{ email_verified_at: string | null }>();
+
+    if (row?.email_verified_at) {
+      return c.json(
+        { error: "This address is already verified.", code: "EMAIL_ALREADY_VERIFIED" },
+        400,
+      );
+    }
+    if (!isEmailDeliveryConfigured(c.env)) {
+      return c.json(
+        { error: "Email delivery is not configured on this instance.", code: "EMAIL_TRANSPORT_NOT_CONFIGURED" },
+        503,
+      );
+    }
+
+    const token = await createEmailToken(c.env.DB, {
+      userId: user.id,
+      email: user.email,
+      purpose: "verify_email",
+      ttlMs: VERIFY_EMAIL_TTL_MS,
+    });
+    const report = await sendAuthEmail(c.env, {
+      kind: "verify_email",
+      userId: user.id,
+      email: user.email,
+      displayName: user.displayName,
+      locale: user.preferredLocale,
+      token,
+      ttlMinutes: VERIFY_EMAIL_TTL_MS / 60_000,
+    });
+
+    await recordAudit(c.env.DB, {
+      userId: user.id,
+      action: "auth.verification_email_resent",
+      entityType: "user",
+      entityId: user.id,
+      summary: "Requested a new verification email.",
+    });
+
+    return c.json({
+      sent: report.delivery !== "failed",
+      delivery: report.delivery,
+      devVerifyUrl: isDevAuthEnabled(c.env) ? report.url : undefined,
+    });
+  },
+);
+
+/**
+ * Starts a password reset. The answer is identical whether or not the address is
+ * registered, so the endpoint cannot be used to enumerate accounts.
+ */
+authRoutes.post(
+  "/forgot-password",
+  rateLimit({ keyPrefix: "forgot-password", limit: 5, windowMs: 60 * 60_000 }),
+  async (c) => {
+    if (!isEmailDeliveryConfigured(c.env)) {
+      return c.json(
+        {
+          error: "Password reset by email is not available on this instance yet.",
+          code: "EMAIL_TRANSPORT_NOT_CONFIGURED",
+        },
+        503,
+      );
+    }
+
+    const parsed = PasswordResetRequestSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json({ error: "Enter a valid email address.", code: "VALIDATION_ERROR" }, 400);
+    }
+
+    const email = parsed.data.email.toLowerCase();
+    const user = await c.env.DB.prepare(
+      "SELECT id, email, display_name, preferred_locale FROM users WHERE email = ?",
+    )
+      .bind(email)
+      .first<{ id: string; email: string; display_name: string; preferred_locale: string }>();
+
+    let devResetUrl: string | undefined;
+    if (user) {
+      const token = await createEmailToken(c.env.DB, {
+        userId: user.id,
+        email: user.email,
+        purpose: "reset_password",
+        ttlMs: RESET_PASSWORD_TTL_MS,
+      });
+      const report = await sendAuthEmail(c.env, {
+        kind: "reset_password",
+        userId: user.id,
+        email: user.email,
+        displayName: user.display_name,
+        locale: user.preferred_locale,
+        token,
+        ttlMinutes: RESET_PASSWORD_TTL_MS / 60_000,
+      });
+      if (isDevAuthEnabled(c.env)) devResetUrl = report.url;
+
+      await recordAudit(c.env.DB, {
+        userId: user.id,
+        action: "auth.password_reset_requested",
+        entityType: "user",
+        entityId: user.id,
+        summary: "Requested a password reset email.",
+      });
+    }
+
+    return c.json({ ok: true, ...(devResetUrl ? { devResetUrl } : {}) });
+  },
+);
+
+/** Completes a reset with the single-use link token and revokes every open session. */
+authRoutes.post(
+  "/reset-password",
+  rateLimit({ keyPrefix: "reset-password", limit: 10, windowMs: 60 * 60_000 }),
+  async (c) => {
+    const parsed = PasswordResetSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json(
+        {
+          error: "Check the new password requirements.",
+          code: "VALIDATION_ERROR",
+          details: parsed.error.flatten(),
+        },
+        400,
+      );
+    }
+
+    const token = await consumeEmailToken(c.env.DB, {
+      token: parsed.data.token,
+      purpose: "reset_password",
+    });
+    if (!token) {
+      return c.json(
+        {
+          error: "This reset link is invalid or has expired. Request a new one.",
+          code: "INVALID_EMAIL_TOKEN",
+        },
+        401,
+      );
+    }
+
+    await savePassword(
+      c.env.DB,
+      token.user_id,
+      parsed.data.password,
+      getPasswordIterations(c.env),
+    );
+    await c.env.DB.prepare(
+      "UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL",
+    )
+      .bind(new Date().toISOString(), token.user_id)
+      .run();
+
+    await recordAudit(c.env.DB, {
+      userId: token.user_id,
+      action: "auth.password_reset",
+      entityType: "user",
+      entityId: token.user_id,
+      summary: "Reset the password from an emailed link and revoked all sessions.",
+    });
+
+    return c.json({ ok: true, email: token.email });
   },
 );
 

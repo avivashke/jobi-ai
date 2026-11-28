@@ -77,8 +77,15 @@ function createMemoryR2(): R2Bucket & { store: Map<string, Uint8Array> } {
 }
 
 function createTestEnv(): { env: AppBindings; r2: ReturnType<typeof createMemoryR2> } {
-  const migrationPath = resolve(import.meta.dirname, "../migrations/0001_initial.sql");
-  const migrationSql = readFileSync(migrationPath, "utf-8");
+  const migrationsDir = resolve(import.meta.dirname, "../migrations");
+  const migrationSql = [
+    "0001_initial.sql",
+    "0002_phase2_coach.sql",
+    "0003_multi_user_auth.sql",
+    "0004_email_delivery.sql",
+  ]
+    .map((file) => readFileSync(resolve(migrationsDir, file), "utf-8"))
+    .join("\n");
   const r2 = createMemoryR2();
   const env: AppBindings = {
     DB: createSqliteD1(migrationSql),
@@ -90,6 +97,7 @@ function createTestEnv(): { env: AppBindings; r2: ReturnType<typeof createMemory
     OWNER_EMAIL: "aviv@example.com",
     SESSION_SECRET: "integration-test-session-secret-32chars!",
     ENCRYPTION_KEY: "integration-test-encrypt-key-32chars!!",
+    MAIL_BRIDGE_SECRET: "integration-test-mail-bridge-key-32chars",
   };
   return { env, r2 };
 }

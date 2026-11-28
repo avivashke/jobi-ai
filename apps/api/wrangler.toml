@@ -15,6 +15,10 @@ OWNER_EMAIL = "owner@jobi.local"
 # Optional free providers are Worker secrets (wrangler secret put ... --env production),
 # never values in this file: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY,
 # OLLAMA_BASE_URL (+ optional OLLAMA_TUNNEL_SECRET, *_MODEL overrides).
+#
+# Phase 3.0 — email delivery. Secrets (never in this file):
+#   MAIL_BRIDGE_SECRET  enables the Apps Script/Gmail bridge (apps/mail-script)
+#   RESEND_API_KEY + MAIL_FROM_EMAIL  send directly through Resend (needs a verified domain)
 
 # Local development bindings (emulated locally by wrangler --local).
 [[d1_databases]]
@@ -52,6 +56,7 @@ AUTH_DEV_MODE = "false"
 # Email + password accounts are the primary sign-in path; set to "false" to close sign-up.
 ALLOW_PUBLIC_SIGNUP = "true"
 OWNER_EMAIL = "avivashke95@gmail.com"
+MAIL_FROM_NAME = "Jobi AI"
 
 [[env.staging.d1_databases]]
 binding = "DB"
@@ -89,6 +94,7 @@ AUTH_DEV_MODE = "false"
 # Email + password accounts are the primary sign-in path; set to "false" to close sign-up.
 ALLOW_PUBLIC_SIGNUP = "true"
 OWNER_EMAIL = "avivashke95@gmail.com"
+MAIL_FROM_NAME = "Jobi AI"
 
 [[env.production.d1_databases]]
 binding = "DB"

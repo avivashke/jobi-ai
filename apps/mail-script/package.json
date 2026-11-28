@@ -2,10 +2,15 @@
   "name": "@jobi/mail-script",
   "version": "0.1.0",
   "private": true,
-  "description": "Google Apps Script mailbox intake & sender for Jobs-Agent label (Phase 3)",
+  "description": "Jobi AI mail bridge: Google Apps Script that delivers queued auth email through Gmail (Phase 3.0)",
   "scripts": {
     "typecheck": "echo \"Phase 3 placeholder: mail-script\"",
     "test": "echo \"Phase 3 placeholder: mail-script\"",
     "build": "echo \"Phase 3 placeholder: mail-script\""
-  }
+  },
+  "files": [
+    "Code.gs",
+    "appsscript.json",
+    "README.md"
+  ]
 }

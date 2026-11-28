@@ -3,7 +3,12 @@ import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { AppBindings } from "../../src/env.js";
 
-const MIGRATIONS = ["0001_initial.sql", "0002_phase2_coach.sql", "0003_multi_user_auth.sql"];
+const MIGRATIONS = [
+  "0001_initial.sql",
+  "0002_phase2_coach.sql",
+  "0003_multi_user_auth.sql",
+  "0004_email_delivery.sql",
+];
 
 /** Concatenates every migration so integration tests run against the real schema. */
 export function loadMigrations(): string {
@@ -95,6 +100,7 @@ export function createTestEnv(overrides: Partial<AppBindings> = {}): {
     SESSION_SECRET: "integration-test-session-secret-32chars!",
     ENCRYPTION_KEY: "integration-test-encrypt-key-32chars!!",
     PASSWORD_KDF_ITERATIONS: "100000",
+    MAIL_BRIDGE_SECRET: "integration-test-mail-bridge-key-32chars",
     ...overrides,
   };
   return { env, r2 };

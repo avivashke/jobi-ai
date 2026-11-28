@@ -111,7 +111,12 @@ export const api = {
     displayName?: string;
     preferredLocale?: Language;
   }) =>
-    requestJson<{ authenticated: boolean; user: User }>("/api/auth/register", {
+    requestJson<{
+      authenticated: boolean;
+      user: User;
+      emailVerification?: { delivery: string; emailVerified: boolean };
+      devVerifyUrl?: string;
+    }>("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -125,8 +130,34 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
+  requestPasswordReset: (email: string) =>
+    requestJson<{ ok: boolean; devResetUrl?: string }>("/api/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (token: string, password: string) =>
+    requestJson<{ ok: boolean; email: string }>("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, password }),
+    }),
+  verifyEmail: (token: string) =>
+    requestJson<{ ok: boolean; email: string; emailVerified: boolean }>(
+      "/api/auth/verify-email",
+      { method: "POST", body: JSON.stringify({ token }) },
+    ),
+  resendVerification: () =>
+    requestJson<{ sent: boolean; delivery: string; devVerifyUrl?: string }>(
+      "/api/auth/resend-verification",
+      { method: "POST" },
+    ),
   requestMagicLink: (email: string) =>
-    requestJson<{ sent: boolean; expiresAt: string; devToken?: string; devMagicUrl?: string }>(
+    requestJson<{
+      sent: boolean;
+      delivery?: string;
+      expiresAt: string;
+      devToken?: string;
+      devMagicUrl?: string;
+    }>(
       "/api/auth/magic-link",
       { method: "POST", body: JSON.stringify({ email }) },
     ),
