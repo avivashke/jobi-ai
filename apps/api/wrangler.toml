@@ -15,6 +15,9 @@ OWNER_EMAIL = "owner@jobi.local"
 # Optional free providers are Worker secrets (wrangler secret put ... --env production),
 # never values in this file: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY,
 # OLLAMA_BASE_URL (+ optional OLLAMA_TUNNEL_SECRET, *_MODEL overrides).
+# Extensible custom OpenAI-compatible AI & routing overrides (Worker secrets/vars):
+#   CUSTOM_AI_BASE_URL, CUSTOM_AI_API_KEY, CUSTOM_AI_MODEL, CUSTOM_AI_LABEL,
+#   CUSTOM_AI_EMBED_MODEL, CUSTOM_AI_LOCAL_SAFE, LLM_PRIMARY_PROVIDER, LLM_CHAIN_*
 #
 # Phase 3.0 — email delivery. Secrets (never in this file):
 #   MAIL_BRIDGE_SECRET  enables the Apps Script/Gmail bridge (apps/mail-script)

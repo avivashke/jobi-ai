@@ -134,6 +134,7 @@ Rules that must not regress:
 | Method & path | Purpose |
 | :--- | :--- |
 | `GET /api/coach/status` | Provider chains, configured/exhausted state, next resume time, today's calls/cache hits/PII redactions |
+| `POST /api/coach/test-ai` | Live AI connectivity ping against active free/custom provider chain |
 | `GET/POST /api/coach/sessions` | List / create coaching sessions (mode, focus role, pasted job, `localOnly`, language) |
 | `GET/DELETE /api/coach/sessions/:id` | Thread with messages + suggestions / delete session |
 | `POST /api/coach/sessions/:id/messages` | Chat turn: KB-grounded system prompt, router call, stored assistant reply + proposed KB changes |
@@ -143,8 +144,8 @@ Rules that must not regress:
 Rules that must not regress:
 - Suggestions are **never** applied automatically; the KB only changes through `accept`, which re-validates the stored payload with Zod and checks `roleId` ownership.
 - Accepted facts are stored as `verified = 0` (pending verification) so the truthfulness checker still gates generated documents.
-- `localOnly` filters the chain to `ollama` + `workers_ai` before any request leaves the Worker.
-- Provider keys are Worker secrets only: `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `OLLAMA_BASE_URL`, optional `OLLAMA_TUNNEL_SECRET` and `*_MODEL` overrides. Workers AI uses the `[ai]` binding.
+- `localOnly` filters the chain to `ollama` + `workers_ai` (and `custom` only when `CUSTOM_AI_LOCAL_SAFE=true`) before any request leaves the Worker.
+- Provider keys are Worker secrets only: `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `OLLAMA_BASE_URL`, optional `OLLAMA_TUNNEL_SECRET`, `CUSTOM_AI_BASE_URL`/`CUSTOM_AI_API_KEY`/`CUSTOM_AI_MODEL`/`CUSTOM_AI_LABEL`/`CUSTOM_AI_EMBED_MODEL`/`CUSTOM_AI_LOCAL_SAFE`, `LLM_PRIMARY_PROVIDER`/`LLM_CHAIN_*`, and `*_MODEL` overrides. Workers AI uses the `[ai]` binding.
 - Response cache is per-isolate memory; only PII-redacted prompts/outputs may be cached. KV carries quota flags only (429 writes).
 
 ## 7. Provisioned Cloudflare Resources (Do Not Touch Pre-Existing Account Resources)

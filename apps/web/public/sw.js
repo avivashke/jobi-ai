@@ -1,6 +1,13 @@
-// Minimal Jobi AI PWA Service Worker: network-first for navigation & API, never caches /api responses.
-const CACHE_NAME = "jobi-ai-shell-v1";
-const SHELL_ASSETS = ["/", "/manifest.webmanifest", "/icon.svg"];
+// Jobi AI PWA Service Worker: network-first for navigation & static shell, strictly never caches /api responses.
+const CACHE_NAME = "jobi-ai-shell-v2";
+const SHELL_ASSETS = [
+  "/",
+  "/manifest.webmanifest",
+  "/icon.svg",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/apple-touch-icon.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -24,9 +31,14 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== "GET" || url.pathname.startsWith("/api/")) {
+  if (
+    event.request.method !== "GET" ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/.well-known/")
+  ) {
     return;
   }
+
   event.respondWith(
     fetch(event.request)
       .then((res) => {
@@ -36,6 +48,14 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request)),
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        if (event.request.mode === "navigate") {
+          const fallback = await caches.match("/");
+          if (fallback) return fallback;
+        }
+        return new Response("Offline", { status: 503, statusText: "Offline" });
+      }),
   );
 });

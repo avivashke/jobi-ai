@@ -7,6 +7,7 @@ import type {
   User,
 } from "@jobi/shared";
 import { AuthScreen } from "./components/AuthScreen.js";
+import { InstallAppBanner } from "./components/InstallAppBanner.js";
 import { Layout } from "./components/Layout.js";
 import type { AppPage } from "./components/Layout.js";
 import { I18nProvider, useI18n } from "./i18n/I18nContext.js";
@@ -18,13 +19,32 @@ import { OverviewPage } from "./pages/OverviewPage.js";
 import { SettingsPage } from "./pages/SettingsPage.js";
 import { UploadCenterPage } from "./pages/UploadCenterPage.js";
 
+const VALID_PAGES = new Set<AppPage>([
+  "overview",
+  "upload",
+  "cv-library",
+  "kb",
+  "coach",
+  "settings",
+]);
+
+function resolveInitialPage(): AppPage {
+  try {
+    const raw = new URLSearchParams(window.location.search).get("page");
+    if (raw && VALID_PAGES.has(raw as AppPage)) return raw as AppPage;
+  } catch {
+    // ignore
+  }
+  return "overview";
+}
+
 function AppShell() {
   const { t, locale, setLocale } = useI18n();
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [bootError, setBootError] = useState<string | null>(null);
 
-  const [activePage, setActivePage] = useState<AppPage>("overview");
+  const [activePage, setActivePage] = useState<AppPage>(resolveInitialPage);
   const [kb, setKb] = useState<KbFullSnapshot | null>(null);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [loadingData, setLoadingData] = useState(false);
@@ -169,6 +189,8 @@ function AppShell() {
         void handleLocaleChange(locale === "he" ? "en" : "he")
       }
     >
+      <InstallAppBanner />
+
       {authStatus.emailDeliveryEnabled && authStatus.emailVerified === false && (
         <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-0.5 text-start">

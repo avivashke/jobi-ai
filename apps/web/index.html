@@ -2,23 +2,96 @@
 <html lang="he" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
     <meta name="theme-color" content="#0f172a" />
+    <meta name="color-scheme" content="light" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta
       name="description"
-      content="Jobi AI — Personal AI job-application assistant with verified Career Knowledge Base, RTL/LTR document tailoring, and full user control."
+      content="Jobi AI — סוכן AI אישי להגשות עבודה: מאגר ידע קריירה מאומת ללא המצאת עובדות, השוואת גרסאות קורות חיים, מאמן קריירה חכם וניתוב AI חינמי בעברית (RTL) ובאנגלית."
     />
+    <meta
+      name="keywords"
+      content="Jobi AI, קורות חיים, חיפוש עבודה, סוכן AI, מאמן קריירה, הכנה לראיון עבודה, AI job application assistant, verified career knowledge base, CV tailoring, Hebrew RTL"
+    />
+    <link rel="canonical" href="https://jobi-web-efe.pages.dev/" />
+    <link rel="alternate" hreflang="he" href="https://jobi-web-efe.pages.dev/?lang=he" />
+    <link rel="alternate" hreflang="en" href="https://jobi-web-efe.pages.dev/?lang=en" />
+    <link rel="alternate" hreflang="x-default" href="https://jobi-web-efe.pages.dev/" />
+
+    <!-- Open Graph / Social Sharing -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Jobi AI" />
+    <meta property="og:locale" content="he_IL" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:url" content="https://jobi-web-efe.pages.dev/" />
+    <meta property="og:title" content="Jobi AI — סוכן קריירה והגשות עבודה חכם | Personal AI Career Agent" />
+    <meta
+      property="og:description"
+      content="העלה קורות חיים, בנה מאגר ידע קריירה מאומת והתאמן עם מאמן AI חינמי בעברית ובאנגלית — בלי להמציא עובדות ובשליטה מלאה על הפרטיות."
+    />
+    <meta property="og:image" content="https://jobi-web-efe.pages.dev/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Jobi AI — Personal AI Career Agent" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Jobi AI — Personal AI Career Agent" />
+    <meta
+      name="twitter:description"
+      content="Verified Career Knowledge Base, CV version diff, and Free Multi-Provider AI Career Coach in Hebrew (RTL) & English."
+    />
+    <meta name="twitter:image" content="https://jobi-web-efe.pages.dev/og-image.png" />
+
+    <!-- Mobile App & PWA Meta Tags (iOS & Android) -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Jobi AI" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="application-name" content="Jobi AI" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <!-- Icons & Manifest -->
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <title>Jobi AI</title>
+
+    <!-- Structured Data (JSON-LD) for Search Engines -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Jobi AI",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web, iOS, Android",
+        "url": "https://jobi-web-efe.pages.dev/",
+        "image": "https://jobi-web-efe.pages.dev/og-image.png",
+        "inLanguage": ["he", "en"],
+        "description": "Personal AI job-application assistant with a verified Career Knowledge Base, CV version diff, and free multi-provider AI Career Coach.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+
+    <title>Jobi AI — סוכן קריירה והגשות עבודה חכם</title>
   </head>
-  <body class="bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+  <body class="bg-[#f7f8fa] text-slate-900 antialiased selection:bg-emerald-100 selection:text-emerald-950">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,9 +1,12 @@
 import {
+  DEFAULT_TASK_CHAINS,
   LLMRouter,
   MemoryCacheStore,
   MemoryQuotaStore,
+  parseProviderChain,
   type CacheEntry,
   type LlmProviderId,
+  type LlmTask,
   type QuotaRecord,
   type QuotaStore,
   type WorkersAiBinding,
@@ -65,21 +68,69 @@ class KvQuotaStore implements QuotaStore {
 const memoryQuotaStore = new MemoryQuotaStore();
 const memoryCacheStore = new MemoryCacheStore();
 
+function resolveEnvChains(
+  env: AppBindings,
+): Partial<Record<LlmTask, LlmProviderId[]>> | undefined {
+  const primaryList = parseProviderChain(env.LLM_PRIMARY_PROVIDER);
+  const primary = primaryList?.[0];
+
+  const perTask: Partial<Record<LlmTask, LlmProviderId[]>> = {
+    classify: parseProviderChain(env.LLM_CHAIN_CLASSIFY),
+    extract: parseProviderChain(env.LLM_CHAIN_EXTRACT),
+    match: parseProviderChain(env.LLM_CHAIN_MATCH),
+    write: parseProviderChain(env.LLM_CHAIN_WRITE),
+    chat: parseProviderChain(env.LLM_CHAIN_CHAT),
+    embed: parseProviderChain(env.LLM_CHAIN_EMBED),
+  };
+
+  const hasExplicitTask = Object.values(perTask).some(Boolean);
+  if (!primary && !hasExplicitTask) return undefined;
+
+  const result: Partial<Record<LlmTask, LlmProviderId[]>> = {};
+  const tasks: LlmTask[] = [
+    "classify",
+    "extract",
+    "match",
+    "write",
+    "chat",
+    "embed",
+  ];
+  for (const task of tasks) {
+    const base = perTask[task] ?? DEFAULT_TASK_CHAINS[task];
+    if (primary && !perTask[task]) {
+      result[task] = [primary, ...base.filter((p) => p !== primary)];
+    } else if (perTask[task]) {
+      result[task] = perTask[task];
+    }
+  }
+  return result;
+}
+
 export function buildLlmRouter(env: AppBindings): LLMRouter {
   return new LLMRouter(
     {
       workersAi: (env.AI as WorkersAiBinding | undefined) ?? undefined,
       workersAiChatModel: env.WORKERS_AI_CHAT_MODEL,
       workersAiFastModel: env.WORKERS_AI_FAST_MODEL,
+      workersAiEmbedModel: env.WORKERS_AI_EMBED_MODEL,
       geminiApiKey: env.GEMINI_API_KEY,
       geminiModel: env.GEMINI_MODEL,
+      geminiEmbedModel: env.GEMINI_EMBED_MODEL,
       groqApiKey: env.GROQ_API_KEY,
       groqModel: env.GROQ_MODEL,
       openRouterApiKey: env.OPENROUTER_API_KEY,
       openRouterModel: env.OPENROUTER_MODEL,
       ollamaBaseUrl: env.OLLAMA_BASE_URL,
       ollamaModel: env.OLLAMA_MODEL,
+      ollamaEmbedModel: env.OLLAMA_EMBED_MODEL,
       ollamaTunnelSecret: env.OLLAMA_TUNNEL_SECRET,
+      customAiBaseUrl: env.CUSTOM_AI_BASE_URL,
+      customAiApiKey: env.CUSTOM_AI_API_KEY,
+      customAiModel: env.CUSTOM_AI_MODEL,
+      customAiLabel: env.CUSTOM_AI_LABEL,
+      customAiEmbedModel: env.CUSTOM_AI_EMBED_MODEL,
+      customAiLocalSafe: env.CUSTOM_AI_LOCAL_SAFE === "true",
+      chains: resolveEnvChains(env),
     },
     {
       quotaStore: new KvQuotaStore(env.CACHE_KV),

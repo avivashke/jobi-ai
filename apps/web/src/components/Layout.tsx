@@ -13,7 +13,6 @@ import {
   LogOut,
   MessageSquare,
   Settings,
-  Sparkles,
   UploadCloud,
 } from "lucide-react";
 import { useI18n } from "../i18n/I18nContext.js";
@@ -84,23 +83,27 @@ export function Layout({
       </a>
 
       {/* Top header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur pt-safe">
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => onNavigate("overview")}
-              className="flex items-center gap-2.5 text-start cursor-pointer"
+              className="flex items-center gap-2.5 text-start cursor-pointer group"
             >
-              <div className="w-9 h-9 rounded-xl bg-slate-900 text-indigo-300 flex items-center justify-center shrink-0">
-                <Sparkles className="w-5 h-5" aria-hidden="true" />
-              </div>
+              <img
+                src="/icon.svg"
+                alt=""
+                width={36}
+                height={36}
+                className="w-9 h-9 rounded-xl shadow-xs shrink-0 transition-transform group-hover:scale-[1.03]"
+              />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-base text-slate-900">
+                  <span className="font-bold text-base tracking-tight text-slate-900">
                     <Bdi>{t.appName}</Bdi>
                   </span>
-                  <span className="hidden sm:inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                  <span className="hidden sm:inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
                     {t.phaseBadge}
                   </span>
                 </div>
@@ -235,7 +238,7 @@ export function Layout({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-200/90 bg-white/95 backdrop-blur pb-safe shadow-[0_-4px_20px_-8px_rgba(15,23,42,0.08)]"
       >
         <div className="grid grid-cols-6 h-16">
           {navItems.map((item) => {
@@ -248,9 +251,15 @@ export function Layout({
                 onClick={() => onNavigate(item.id)}
                 aria-current={active ? "page" : undefined}
                 className={`relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition cursor-pointer ${
-                  active ? "text-indigo-700" : "text-slate-500"
+                  active ? "text-emerald-700 font-semibold" : "text-slate-500 hover:text-slate-800"
                 }`}
               >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-emerald-600"
+                  />
+                )}
                 <div className="relative">
                   <Icon className="w-5 h-5" aria-hidden="true" />
                   {item.badge !== undefined && (

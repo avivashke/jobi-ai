@@ -244,6 +244,66 @@ coachRoutes.get("/status", async (c) => {
   return c.json({ ...status, usageToday });
 });
 
+// ---- Live AI connectivity ping (verifies free Workers AI or configured env providers) ----
+coachRoutes.post("/test-ai", async (c) => {
+  const user = c.get("user")!;
+  const body = (await c.req.json().catch(() => ({}))) as { localOnly?: boolean };
+  const router = buildLlmRouter(c.env);
+  try {
+    const result = await router.completeText({
+      task: "classify",
+      localOnly: Boolean(body.localOnly),
+      bypassCache: true,
+      maxTokens: 32,
+      temperature: 0,
+      messages: [
+        {
+          role: "system",
+          content: "Reply with exactly: OK",
+        },
+        {
+          role: "user",
+          content: "Connectivity check",
+        },
+      ],
+    });
+    await recordLlmUsage(c.env.DB, user.id, {
+      cached: result.cached,
+      piiRedactedCount: result.piiRedactedCount,
+    });
+    return c.json({
+      ok: true,
+      provider: result.provider,
+      model: result.model,
+      latencyMs: result.latencyMs,
+      replyPreview: result.text.slice(0, 60),
+    });
+  } catch (err) {
+    if (err instanceof LlmQuotaExhaustedError) {
+      return c.json(
+        {
+          ok: false,
+          code: err.code,
+          error: err.message,
+          resumesAt: err.resumesAt,
+          resumesAtTime: err.resumesAtTime,
+          attemptedProviders: err.attemptedProviders,
+        },
+        503,
+      );
+    }
+    logError("coach.test_ai_failed", err, { userId: user.id });
+    return c.json(
+      {
+        ok: false,
+        code: "AI_TEST_FAILED",
+        error: "AI connectivity check failed.",
+      },
+      502,
+    );
+  }
+});
+
 // ---- Sessions ----
 coachRoutes.get("/sessions", async (c) => {
   const user = c.get("user")!;

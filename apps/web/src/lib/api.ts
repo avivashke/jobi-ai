@@ -346,6 +346,17 @@ export const api = {
 
   // Career Coach (Phase 2)
   getCoachStatus: () => requestJson<LlmRouterStatusResponse>("/api/coach/status"),
+  testAiConnection: (localOnly = false) =>
+    requestJson<{
+      ok: boolean;
+      provider: string;
+      model: string;
+      latencyMs: number;
+      replyPreview: string;
+    }>("/api/coach/test-ai", {
+      method: "POST",
+      body: JSON.stringify({ localOnly }),
+    }),
   listCoachSessions: () =>
     requestJson<{ sessions: CoachSession[] }>("/api/coach/sessions"),
   createCoachSession: (payload: CoachSessionCreate) =>

@@ -1,7 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="28" fill="#0f172a"/>
-  <rect x="14" y="14" width="100" height="100" rx="20" fill="#1e293b"/>
-  <path d="M44 46h40a6 6 0 0 1 6 6v30a6 6 0 0 1-6 6H44a6 6 0 0 1-6-6V52a6 6 0 0 1 6-6z" fill="none" stroke="#818cf8" stroke-width="6"/>
-  <path d="M54 46v-6a6 6 0 0 1 6-6h8a6 6 0 0 1 6 6v6" fill="none" stroke="#34d399" stroke-width="6" stroke-linecap="round"/>
-  <path d="M52 68l8 8 16-16" fill="none" stroke="#34d399" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="accent" x1="160" y1="120" x2="368" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="20" y="20" width="472" height="472" rx="96" stroke="#ffffff" stroke-opacity="0.08" stroke-width="4" />
+  <!-- Geometric J mark -->
+  <path
+    d="M292 140h54v166c0 60-44 102-104 102-46 0-82-24-96-62l48-20c8 20 24 32 48 32 30 0 50-20 50-52V140z"
+    fill="#ffffff"
+  />
+  <!-- Career upward spark / verified checkmark dot -->
+  <circle cx="319" cy="112" r="24" fill="url(#accent)" />
+  <path
+    d="M170 218l24 24 44-48"
+    stroke="url(#accent)"
+    stroke-width="26"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
 </svg>

@@ -17,7 +17,7 @@ export interface WorkersAiBinding {
 }
 
 export interface OpenAiCompatProviderConfig {
-  id: "groq" | "openrouter";
+  id: "groq" | "openrouter" | "custom";
   label: string;
   baseUrl: string;
   apiKey?: string;
@@ -37,6 +37,12 @@ export interface LlmRouterConfig {
   groqModel?: string;
   openRouterApiKey?: string;
   openRouterModel?: string;
+  customAiBaseUrl?: string;
+  customAiApiKey?: string;
+  customAiModel?: string;
+  customAiLabel?: string;
+  customAiEmbedModel?: string;
+  customAiLocalSafe?: boolean;
   openAiCompatProviders?: OpenAiCompatProviderConfig[];
   ollamaBaseUrl?: string;
   ollamaModel?: string;
@@ -142,13 +148,35 @@ class ProviderCallError extends Error {
 }
 
 export const DEFAULT_TASK_CHAINS: Record<LlmTask, LlmProviderId[]> = {
-  classify: ["workers_ai", "groq", "gemini", "openrouter", "ollama"],
-  extract: ["workers_ai", "gemini", "groq", "openrouter", "ollama"],
-  match: ["workers_ai", "gemini", "groq", "openrouter", "ollama"],
-  write: ["gemini", "groq", "openrouter", "workers_ai", "ollama"],
-  chat: ["gemini", "groq", "openrouter", "workers_ai", "ollama"],
-  embed: ["workers_ai", "gemini", "ollama"],
+  classify: ["workers_ai", "groq", "gemini", "openrouter", "custom", "ollama"],
+  extract: ["workers_ai", "gemini", "groq", "openrouter", "custom", "ollama"],
+  match: ["workers_ai", "gemini", "groq", "openrouter", "custom", "ollama"],
+  write: ["gemini", "groq", "openrouter", "custom", "workers_ai", "ollama"],
+  chat: ["gemini", "groq", "openrouter", "custom", "workers_ai", "ollama"],
+  embed: ["workers_ai", "gemini", "custom", "ollama"],
 };
+
+const VALID_PROVIDER_IDS = new Set<LlmProviderId>([
+  "workers_ai",
+  "gemini",
+  "groq",
+  "openrouter",
+  "ollama",
+  "custom",
+]);
+
+/**
+ * Parses a comma-separated provider chain from Worker/API env vars
+ * (e.g. `LLM_CHAIN_CHAT="custom,gemini,workers_ai"`). Invalid entries are ignored.
+ */
+export function parseProviderChain(raw?: string): LlmProviderId[] | undefined {
+  if (!raw?.trim()) return undefined;
+  const parsed = raw
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter((id): id is LlmProviderId => VALID_PROVIDER_IDS.has(id as LlmProviderId));
+  return parsed.length > 0 ? Array.from(new Set(parsed)) : undefined;
+}
 
 const LOCAL_SAFE_PROVIDERS = new Set<LlmProviderId>(["ollama", "workers_ai"]);
 
@@ -256,7 +284,13 @@ export class LLMRouter {
     return { ...this.chains };
   }
 
-  private getOpenAiCompat(id: "groq" | "openrouter"): OpenAiCompatProviderConfig {
+  private isLocalSafe(provider: LlmProviderId): boolean {
+    if (LOCAL_SAFE_PROVIDERS.has(provider)) return true;
+    if (provider === "custom" && this.cfg.customAiLocalSafe) return true;
+    return false;
+  }
+
+  private getOpenAiCompat(id: "groq" | "openrouter" | "custom"): OpenAiCompatProviderConfig {
     const custom = this.cfg.openAiCompatProviders?.find((p) => p.id === id);
     if (custom) return custom;
     if (id === "groq") {
@@ -266,6 +300,15 @@ export class LLMRouter {
         baseUrl: "https://api.groq.com/openai/v1",
         apiKey: this.cfg.groqApiKey,
         model: this.cfg.groqModel ?? "llama-3.3-70b-versatile",
+      };
+    }
+    if (id === "custom") {
+      return {
+        id: "custom",
+        label: this.cfg.customAiLabel?.trim() || "Custom OpenAI-Compatible AI",
+        baseUrl: (this.cfg.customAiBaseUrl ?? "").trim(),
+        apiKey: this.cfg.customAiApiKey,
+        model: this.cfg.customAiModel?.trim() || "gpt-4o-mini",
       };
     }
     return {
@@ -293,6 +336,10 @@ export class LLMRouter {
         return Boolean(this.getOpenAiCompat("openrouter").apiKey?.trim());
       case "ollama":
         return Boolean(this.cfg.ollamaBaseUrl?.trim());
+      case "custom": {
+        const c = this.getOpenAiCompat("custom");
+        return Boolean(c.baseUrl && (c.apiKey?.trim() || this.cfg.customAiLocalSafe));
+      }
     }
   }
 
@@ -306,6 +353,9 @@ export class LLMRouter {
       }
       if (provider === "ollama") {
         return this.cfg.ollamaEmbedModel ?? "nomic-embed-text";
+      }
+      if (provider === "custom") {
+        return this.cfg.customAiEmbedModel?.trim() || "text-embedding-3-small";
       }
     }
 
@@ -322,6 +372,8 @@ export class LLMRouter {
         return this.getOpenAiCompat("openrouter").model;
       case "ollama":
         return this.cfg.ollamaModel ?? "llama3.2";
+      case "custom":
+        return this.getOpenAiCompat("custom").model;
     }
   }
 
@@ -339,13 +391,16 @@ export class LLMRouter {
       "groq",
       "openrouter",
       "ollama",
+      "custom",
     ];
+    const customLabel = this.getOpenAiCompat("custom").label;
     const labels: Record<LlmProviderId, string> = {
       workers_ai: "Cloudflare Workers AI (Free Daily Neurons)",
       gemini: "Google Gemini API (AI Studio Free)",
       groq: "Groq (OpenAI-Compatible Free)",
       openrouter: "OpenRouter (Free Models)",
       ollama: "Local Ollama (Cloudflare Tunnel)",
+      custom: customLabel,
     };
 
     const now = Date.now();
@@ -359,7 +414,7 @@ export class LLMRouter {
         id,
         label: labels[id],
         configured,
-        localSafe: LOCAL_SAFE_PROVIDERS.has(id),
+        localSafe: this.isLocalSafe(id),
         model: this.getModelFor(id, "chat"),
         quotaExhausted,
         resumesAt: quotaExhausted && q ? new Date(q.exhaustedUntilMs).toISOString() : null,
@@ -395,7 +450,7 @@ export class LLMRouter {
   private resolveCandidates(task: LlmTask, localOnly: boolean): LlmProviderId[] {
     const chain = this.chains[task] ?? DEFAULT_TASK_CHAINS[task];
     const filtered = localOnly
-      ? chain.filter((p) => LOCAL_SAFE_PROVIDERS.has(p))
+      ? chain.filter((p) => this.isLocalSafe(p))
       : chain;
     // Prefer Ollama first when localOnly is explicitly requested and Ollama is configured
     if (localOnly && this.isConfigured("ollama")) {
@@ -577,21 +632,31 @@ export class LLMRouter {
       }
 
       case "groq":
-      case "openrouter": {
+      case "openrouter":
+      case "custom": {
         const compat = this.getOpenAiCompat(provider);
-        if (!compat.apiKey) {
+        if (!compat.baseUrl) {
+          throw new ProviderCallError(`${compat.label} base URL missing`, {
+            status: 503,
+            isQuota: false,
+          });
+        }
+        if (!compat.apiKey && !(provider === "custom" && this.cfg.customAiLocalSafe)) {
           throw new ProviderCallError(`${compat.label} API key missing`, {
             status: 401,
             isQuota: false,
           });
         }
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+          ...(compat.extraHeaders ?? {}),
+        };
+        if (compat.apiKey) {
+          headers.Authorization = `Bearer ${compat.apiKey}`;
+        }
         const res = await this.fetchFn(`${compat.baseUrl.replace(/\/+$/, "")}/chat/completions`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${compat.apiKey}`,
-            ...(compat.extraHeaders ?? {}),
-          },
+          headers,
           body: JSON.stringify({
             model,
             messages,
@@ -732,7 +797,7 @@ export class LLMRouter {
 
       attempted.push(provider);
       const model = this.getModelFor(provider, request.task);
-      const isExternal = !LOCAL_SAFE_PROVIDERS.has(provider);
+      const isExternal = !this.isLocalSafe(provider);
       const payloadMessages = isExternal ? redactedMessages : request.messages;
 
       try {
@@ -1059,7 +1124,7 @@ export class LLMRouter {
 
       attempted.push(provider);
       const model = this.getModelFor(provider, "embed");
-      const input = LOCAL_SAFE_PROVIDERS.has(provider) ? params.text : redacted;
+      const input = this.isLocalSafe(provider) ? params.text : redacted;
 
       try {
         let vector: number[] = [];
@@ -1089,6 +1154,34 @@ export class LLMRouter {
             embedding?: { values?: number[] };
           };
           vector = data.embedding?.values ?? [];
+        } else if (provider === "custom" && this.cfg.customAiBaseUrl) {
+          const compat = this.getOpenAiCompat("custom");
+          const headers: Record<string, string> = {
+            "Content-Type": "application/json",
+            ...(compat.extraHeaders ?? {}),
+          };
+          if (compat.apiKey) {
+            headers.Authorization = `Bearer ${compat.apiKey}`;
+          }
+          const res = await this.fetchFn(
+            `${compat.baseUrl.replace(/\/+$/, "")}/embeddings`,
+            {
+              method: "POST",
+              headers,
+              body: JSON.stringify({ model, input }),
+            },
+          );
+          if (!res.ok) {
+            throw new ProviderCallError(`${compat.label} embed HTTP ${res.status}`, {
+              status: res.status,
+              isQuota: res.status === 429,
+              retryAfterSeconds: this.parseRetryAfter(res.headers),
+            });
+          }
+          const data = (await res.json()) as {
+            data?: Array<{ embedding?: number[] }>;
+          };
+          vector = data.data?.[0]?.embedding ?? [];
         } else if (provider === "ollama" && this.cfg.ollamaBaseUrl) {
           const headers: Record<string, string> = {
             "Content-Type": "application/json",

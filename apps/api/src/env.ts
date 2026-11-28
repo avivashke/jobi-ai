@@ -21,15 +21,32 @@ export interface AppBindings {
   // Phase 2 — free LLM router providers (set as Worker secrets, never in git).
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  GEMINI_EMBED_MODEL?: string;
   GROQ_API_KEY?: string;
   GROQ_MODEL?: string;
   OPENROUTER_API_KEY?: string;
   OPENROUTER_MODEL?: string;
   OLLAMA_BASE_URL?: string;
   OLLAMA_MODEL?: string;
+  OLLAMA_EMBED_MODEL?: string;
   OLLAMA_TUNNEL_SECRET?: string;
   WORKERS_AI_CHAT_MODEL?: string;
   WORKERS_AI_FAST_MODEL?: string;
+  WORKERS_AI_EMBED_MODEL?: string;
+  // Extensible custom OpenAI-compatible AI provider & chain overrides (Worker secrets/vars).
+  CUSTOM_AI_BASE_URL?: string;
+  CUSTOM_AI_API_KEY?: string;
+  CUSTOM_AI_MODEL?: string;
+  CUSTOM_AI_LABEL?: string;
+  CUSTOM_AI_EMBED_MODEL?: string;
+  CUSTOM_AI_LOCAL_SAFE?: string;
+  LLM_PRIMARY_PROVIDER?: string;
+  LLM_CHAIN_CLASSIFY?: string;
+  LLM_CHAIN_EXTRACT?: string;
+  LLM_CHAIN_MATCH?: string;
+  LLM_CHAIN_WRITE?: string;
+  LLM_CHAIN_CHAT?: string;
+  LLM_CHAIN_EMBED?: string;
   // Phase 3.0 — real email delivery (Worker secrets, never in git).
   MAIL_BRIDGE_SECRET?: string;
   RESEND_API_KEY?: string;

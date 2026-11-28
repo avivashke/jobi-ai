@@ -1,17 +1,62 @@
 {
-  "name": "Jobi AI",
+  "id": "/?source=pwa",
+  "name": "Jobi AI — סוכן קריירה אישי",
   "short_name": "Jobi AI",
-  "description": "Personal AI Job-Application Assistant",
-  "start_url": "/",
+  "description": "סוכן AI אישי להגשות עבודה, מאגר ידע קריירה מאומת, אימון ראיונות וניתוח קורות חיים בעברית ובאנגלית.",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "/?source=pwa",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "portrait-primary",
   "background_color": "#f8fafc",
   "theme_color": "#0f172a",
+  "categories": ["business", "productivity"],
   "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "העלאת קורות חיים",
+      "short_name": "העלאה",
+      "url": "/?page=upload",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "מאמן קריירה AI",
+      "short_name": "מאמן AI",
+      "url": "/?page=coach",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "מאגר הידע שלי",
+      "short_name": "מאגר ידע",
+      "url": "/?page=kb",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

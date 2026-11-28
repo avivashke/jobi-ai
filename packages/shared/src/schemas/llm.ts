@@ -21,6 +21,7 @@ export const LlmProviderIdSchema = z.enum([
   "groq",
   "openrouter",
   "ollama",
+  "custom",
 ]);
 export type LlmProviderId = z.infer<typeof LlmProviderIdSchema>;
 

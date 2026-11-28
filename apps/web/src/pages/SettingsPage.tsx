@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
-import type { AuditLogEntry, AuthStatus } from "@jobi/shared";
+import type {
+  AuditLogEntry,
+  AuthStatus,
+  LlmRouterStatusResponse,
+} from "@jobi/shared";
 import {
+  CheckCircle2,
+  Cpu,
   Download,
   Globe,
   History,
@@ -8,6 +14,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  Zap,
 } from "lucide-react";
 import { Bdi } from "../components/Bdi.js";
 import { useI18n } from "../i18n/I18nContext.js";
@@ -31,20 +38,53 @@ export function SettingsPage({
     env: string;
     bindings: { d1: boolean; r2: boolean; kv: boolean; ai: boolean };
   } | null>(null);
+  const [aiStatus, setAiStatus] = useState<LlmRouterStatusResponse | null>(null);
+  const [testingAi, setTestingAi] = useState(false);
+  const [aiTestResult, setAiTestResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void Promise.all([api.getAuditLogs(), api.getHealth()])
-      .then(([logRes, healthRes]) => {
+    void Promise.all([
+      api.getAuditLogs(),
+      api.getHealth(),
+      api.getCoachStatus().catch(() => null),
+    ])
+      .then(([logRes, healthRes, coachRes]) => {
         setLogs(logRes.logs);
         setHealth(healthRes);
+        if (coachRes) setAiStatus(coachRes);
       })
       .catch(() => {
         // non-fatal
       });
   }, []);
+
+  const handleTestAi = async () => {
+    setTestingAi(true);
+    setAiTestResult(null);
+    try {
+      const res = await api.testAiConnection(false);
+      setAiTestResult({
+        ok: true,
+        message: `${t.settings.aiTestSuccess} (${res.provider} · ${res.model} · ${res.latencyMs}ms)`,
+      });
+      const refreshed = await api.getCoachStatus().catch(() => null);
+      if (refreshed) setAiStatus(refreshed);
+    } catch (err) {
+      setAiTestResult({
+        ok: false,
+        message:
+          err instanceof ApiClientError ? err.message : t.settings.aiTestFailed,
+      });
+    } finally {
+      setTestingAi(false);
+    }
+  };
 
   const handleDeleteAll = async () => {
     if (deleteConfirm !== "DELETE_ALL_MY_DATA") return;
@@ -191,6 +231,102 @@ export function SettingsPage({
           </div>
         </section>
       )}
+
+      {/* Free AI Providers & Worker Env Extensibility */}
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 space-y-4 shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Cpu className="w-5 h-5 text-emerald-700" aria-hidden="true" />
+              <h2 className="text-base font-bold text-slate-900">
+                {t.settings.aiSectionTitle}
+              </h2>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {t.settings.aiSectionDesc}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={testingAi}
+            onClick={() => void handleTestAi()}
+            className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60 transition cursor-pointer"
+          >
+            <Zap className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+            <span>{testingAi ? t.settings.aiTesting : t.settings.aiTestBtn}</span>
+          </button>
+        </div>
+
+        {aiTestResult && (
+          <div
+            role="status"
+            className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium flex items-center gap-2 ${
+              aiTestResult.ok
+                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                : "border-rose-200 bg-rose-50 text-rose-800"
+            }`}
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{aiTestResult.message}</span>
+          </div>
+        )}
+
+        {aiStatus && (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+            {aiStatus.providers.map((p) => (
+              <div
+                key={p.id}
+                className={`rounded-xl border p-3 space-y-1 ${
+                  p.configured
+                    ? "border-emerald-200/80 bg-emerald-50/30"
+                    : "border-slate-200 bg-slate-50/50"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900 truncate">
+                    <Bdi dir="ltr">{p.label}</Bdi>
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      p.configured
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-slate-200/80 text-slate-600"
+                    }`}
+                  >
+                    {p.configured
+                      ? t.settings.aiConfigured
+                      : t.settings.aiNotConfigured}
+                  </span>
+                </div>
+                <p className="font-mono text-[11px] text-slate-500 truncate">
+                  <Bdi dir="ltr">{p.model}</Bdi>
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <details className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs">
+          <summary className="cursor-pointer font-semibold text-slate-800">
+            {t.settings.aiEnvGuideTitle}
+          </summary>
+          <p className="mt-2 text-slate-600 leading-relaxed">
+            {t.settings.aiEnvGuideDesc}
+          </p>
+          <pre
+            dir="ltr"
+            className="mt-2 overflow-x-auto rounded-lg bg-slate-900 text-slate-100 p-3 text-[11px] font-mono leading-relaxed"
+          >{`# Free cloud providers (optional fallbacks):
+GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY / OLLAMA_BASE_URL
+
+# Any future OpenAI-compatible API (OpenAI, DeepSeek, Mistral, Together, vLLM):
+CUSTOM_AI_BASE_URL=https://api.openai.com/v1
+CUSTOM_AI_API_KEY=...
+CUSTOM_AI_MODEL=gpt-4o-mini
+CUSTOM_AI_LABEL=Custom AI
+LLM_PRIMARY_PROVIDER=custom`}</pre>
+        </details>
+      </section>
 
       {/* Audit Logs */}
       <section className="rounded-2xl border border-slate-200/80 bg-white p-5 space-y-3 shadow-2xs">

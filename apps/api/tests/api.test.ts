@@ -302,6 +302,34 @@ Hebrew (Native), English (Fluent)
     expect(dlRes.status).toBe(200);
     expect(await dlRes.text()).toBe(cvV1);
 
+    // 8b. Verify Free AI connectivity test endpoint (/api/coach/test-ai)
+    const aiEnv = {
+      ...env,
+      AI: {
+        async run() {
+          return { response: "OK" };
+        },
+      },
+    };
+    const aiTestRes = await app.request(
+      "http://localhost:8787/api/coach/test-ai",
+      {
+        method: "POST",
+        headers: { Cookie: cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ localOnly: false }),
+      },
+      aiEnv,
+    );
+    expect(aiTestRes.status).toBe(200);
+    const aiTestBody = (await aiTestRes.json()) as {
+      ok: boolean;
+      provider: string;
+      replyPreview: string;
+    };
+    expect(aiTestBody.ok).toBe(true);
+    expect(aiTestBody.provider).toBe("workers_ai");
+    expect(aiTestBody.replyPreview).toBe("OK");
+
     // 9. Export + Full Account Data Deletion (cleans R2 + D1)
     const expRes = await app.request(
       "http://localhost:8787/api/account/export",

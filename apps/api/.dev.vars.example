@@ -15,3 +15,15 @@ APP_ORIGIN=http://localhost:5173
 # OPENROUTER_API_KEY=
 # OLLAMA_BASE_URL=https://your-tunnel.trycloudflare.com
 # OLLAMA_TUNNEL_SECRET=
+#
+# Plug in ANY future OpenAI-compatible AI API via Worker secrets/vars (OpenAI, DeepSeek, Mistral, Together, vLLM, etc.):
+# CUSTOM_AI_BASE_URL=https://api.openai.com/v1
+# CUSTOM_AI_API_KEY=
+# CUSTOM_AI_MODEL=gpt-4o-mini
+# CUSTOM_AI_LABEL=My Custom AI
+# CUSTOM_AI_EMBED_MODEL=text-embedding-3-small
+# CUSTOM_AI_LOCAL_SAFE=false
+#
+# Optional provider priority override (workers_ai | gemini | groq | openrouter | ollama | custom):
+# LLM_PRIMARY_PROVIDER=custom
+# LLM_CHAIN_CHAT=custom,gemini,groq,workers_ai

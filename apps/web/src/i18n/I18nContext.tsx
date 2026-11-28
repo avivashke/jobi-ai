@@ -30,6 +30,12 @@ export function I18nProvider({
 }) {
   const [locale, setLocaleState] = useState<Language>(() => {
     if (initialLocale) return initialLocale;
+    try {
+      const urlLang = new URLSearchParams(globalThis.location?.search ?? "").get("lang");
+      if (urlLang === "he" || urlLang === "en") return urlLang;
+    } catch {
+      // ignore URL errors in SSR/test
+    }
     const saved = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (saved === "he" || saved === "en") return saved;
     return "he";
@@ -40,6 +46,12 @@ export function I18nProvider({
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = dir;
+    const activeT = translations[locale];
+    document.title = activeT.seo.title;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) {
+      metaDesc.setAttribute("content", activeT.seo.description);
+    }
     try {
       globalThis.localStorage?.setItem(STORAGE_KEY, locale);
     } catch {

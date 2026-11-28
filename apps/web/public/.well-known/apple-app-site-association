@@ -1,0 +1,23 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appIDs": ["TEAM_ID.ai.jobi.app"],
+        "components": [
+          {
+            "/": "/*",
+            "exclude": false
+          },
+          {
+            "/": "/api/*",
+            "exclude": true
+          }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["TEAM_ID.ai.jobi.app"]
+  }
+}

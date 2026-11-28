@@ -6,6 +6,7 @@ import {
   MemoryCacheStore,
   MemoryQuotaStore,
   cosineSimilarity,
+  parseProviderChain,
 } from "../src/index.js";
 
 describe("LLMRouter (Free Multi-Provider Fallback, Privacy, Caching & Repair)", () => {
@@ -250,5 +251,46 @@ describe("LLMRouter (Free Multi-Provider Fallback, Privacy, Caching & Repair)", 
     expect(emb.provider).toBe("workers_ai");
     expect(cosineSimilarity(emb.vector, [0.6, 0.8, 0])).toBeCloseTo(1, 5);
     expect(cosineSimilarity([1, 0], [0, 1])).toBe(0);
+  });
+
+  it("supports a custom OpenAI-compatible AI provider configured via env vars", async () => {
+    let seenUrl = "";
+    let seenAuth = "";
+    const router = new LLMRouter({
+      customAiBaseUrl: "https://api.example-ai.test/v1",
+      customAiApiKey: "sk-test-key",
+      customAiModel: "custom-model-1",
+      customAiLabel: "Example Custom AI",
+      chains: {
+        chat: parseProviderChain("custom,workers_ai,invalid_id"),
+      },
+      fetchImpl: async (url, init) => {
+        seenUrl = String(url);
+        const h = init?.headers as Record<string, string>;
+        seenAuth = h.Authorization ?? "";
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: "OK from custom AI" } }],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+
+    const status = await router.getStatus();
+    const customStatus = status.providers.find((p) => p.id === "custom");
+    expect(customStatus?.configured).toBe(true);
+    expect(customStatus?.label).toBe("Example Custom AI");
+    expect(status.chains.chat).toEqual(["custom", "workers_ai"]);
+
+    const res = await router.completeText({
+      task: "chat",
+      messages: [{ role: "user", content: "Hello" }],
+    });
+    expect(res.provider).toBe("custom");
+    expect(res.model).toBe("custom-model-1");
+    expect(res.text).toBe("OK from custom AI");
+    expect(seenUrl).toBe("https://api.example-ai.test/v1/chat/completions");
+    expect(seenAuth).toBe("Bearer sk-test-key");
   });
 });
