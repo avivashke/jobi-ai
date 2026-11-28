@@ -14,10 +14,14 @@ export const PASSWORD_ALGORITHM = "PBKDF2-HMAC-SHA256";
 export const PASSWORD_MIN_LENGTH = 10;
 export const PASSWORD_MAX_LENGTH = 200;
 
-/** OWASP-aligned cost for PBKDF2-HMAC-SHA256, kept inside the Workers free-plan CPU budget. */
-export const DEFAULT_PASSWORD_ITERATIONS = 210_000;
+/**
+ * Cloudflare Workers rejects PBKDF2 above 100,000 iterations
+ * ("Pbkdf2 failed: iteration counts above 100000 are not supported"), so 100k is both the
+ * default and the hard ceiling. Per-account lockout and IP rate limiting compensate for it.
+ */
+export const DEFAULT_PASSWORD_ITERATIONS = 100_000;
 export const MIN_PASSWORD_ITERATIONS = 100_000;
-export const MAX_PASSWORD_ITERATIONS = 1_000_000;
+export const MAX_PASSWORD_ITERATIONS = 100_000;
 
 export interface PasswordHash {
   hash: string;

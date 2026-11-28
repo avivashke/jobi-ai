@@ -115,7 +115,7 @@ Before declaring any phase complete:
 | `POST /api/auth/logout` | Revokes the current session |
 
 Rules that must not regress:
-- Passwords are only ever stored as PBKDF2-HMAC-SHA256 (`hash`, `salt`, `iterations` columns) — never plaintext, never logged.
+- Passwords are only ever stored as PBKDF2-HMAC-SHA256 (`hash`, `salt`, `iterations` columns) — never plaintext, never logged. Cloudflare Workers rejects PBKDF2 above **100,000** iterations, so 100k is the enforced default and ceiling; brute-force resistance comes from the 8-failure lockout plus IP rate limiting.
 - Every table read/write stays scoped by `user_id`; there is no shared workspace between accounts.
 - Magic-link email delivery is still Phase 3: `POST /api/auth/magic-link` returns 503 `EMAIL_TRANSPORT_NOT_CONFIGURED` (before writing a token row) outside dev mode.
 - `AUTH_DEV_MODE=true` remains local-only (`APP_ENV !== "production"`) for one-click dev login.
