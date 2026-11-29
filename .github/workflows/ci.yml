@@ -74,7 +74,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm dlx wrangler@4 pages deploy dist --project-name jobi-web --branch staging
+        run: ../api/node_modules/.bin/wrangler pages deploy dist --project-name jobi-web --branch staging
 
   deploy-production:
     name: Deploy Production (Cloudflare)
@@ -108,4 +108,4 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm dlx wrangler@4 pages deploy dist --project-name jobi-web --branch main
+        run: ../api/node_modules/.bin/wrangler pages deploy dist --project-name jobi-web --branch main
