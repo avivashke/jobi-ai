@@ -1,27 +1,48 @@
-# Jobi AI
+# Jobi AI — Personal AI Job-Application Agent
 
-Personal AI job-application agent — built on a **\$0 free-tier architecture** (Cloudflare Pages + Workers + D1 + R2 + KV + Workers AI, free LLM router, Google Apps Script mailbox intake, and optional local WhatsApp approval bridge).
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Cloudflare%20Pages-F38020?style=flat-square&logo=cloudflare&logoColor=white)](https://jobi-web-efe.pages.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8%20Monorepo-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20D1%20%2B%20R2%20%2B%20KV%20%2B%20AI-F38020?style=flat-square&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
+[![Hono](https://img.shields.io/badge/Hono-REST%20API-E36002?style=flat-square&logo=hono&logoColor=white)](https://hono.dev/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](./LICENSE)
 
-> **Languages**: Full **Hebrew (RTL)** and **English (LTR)** UI with CSS logical properties and bidi isolates, plus RTL-safe generated CV/cover-letter documents (Phase 4).
+A privacy-first, bilingual (**Hebrew RTL & English LTR**) personal AI job-application agent engineered on a **\$0 free-tier Cloudflare edge architecture** (Pages, Workers, D1, R2, KV, and Workers AI). Combines a grounded Career Coach, multi-provider free LLM router with automatic PII redaction, verified CV Knowledge Base with cross-document conflict detection, Gmail intake, and an optional human-in-the-loop WhatsApp approval bridge.
+
+**Live App:** [jobi-web-efe.pages.dev](https://jobi-web-efe.pages.dev)
+
+---
 
 ## Architecture Overview
 
-- **`apps/web`** — React + TypeScript + Vite + Tailwind CSS v4 PWA deployed to Cloudflare Pages.
-- **`apps/api`** — Cloudflare Workers REST API (Hono + TypeScript + Zod) backed by D1, R2, KV, and Workers AI.
-- **`packages/shared`** — Shared Zod schemas, PII redaction, Web Crypto helpers (AES-GCM / HMAC-SHA256), DOCX/PDF/TXT parsers, structured CV extractor, cross-CV conflict detector, and version diff engine.
-- **`apps/mail-script`** — Google Apps Script mailbox intake & sender for the `Jobs-Agent` Gmail label *(Phase 3)*.
-- **`apps/wa-bridge`** — Local Node.js Baileys WhatsApp bridge exposed via Cloudflare Tunnel *(Phase 5)*.
+Built as a `pnpm` TypeScript monorepo:
 
-## Safety & Compliance Notices
+| Workspace | Stack & Responsibility |
+| --- | --- |
+| `apps/web` | React + TypeScript + Vite + Tailwind CSS v4 PWA on **Cloudflare Pages** with full Hebrew (RTL) & English (LTR) support using CSS logical properties and bidi isolates |
+| `apps/api` | **Cloudflare Workers** REST API (Hono + TypeScript + Zod) backed by **D1** (SQL), **R2** (documents), **KV** (sessions/cache), and **Workers AI** |
+| `packages/shared` | Shared Zod schemas, local PII redaction/restoration pipeline, Web Crypto helpers (`AES-GCM` / `HMAC-SHA256`), DOCX/PDF/TXT parsers, structured CV extractor, cross-CV conflict detector, and version diff engine |
+| `apps/mail-script` | Google Apps Script mailbox intake & sender for the `Jobs-Agent` Gmail label |
+| `apps/wa-bridge` | Optional local Node.js Baileys WhatsApp self-approval bridge exposed via Cloudflare Tunnel |
 
-- **Truthfulness**: Generated documents may only include verified facts from your Knowledge Base. Conflicting dates/titles across uploaded CV versions are always flagged for manual resolution.
-- **Privacy on Free-Tier LLMs**: Free third-party LLM APIs may log or train on prompts. Jobi AI redacts PII locally before external calls and provides a per-document **Local-Only Processing** toggle.
-- **Unofficial WhatsApp Bridge (Phase 5)**: Uses Baileys multi-device protocol (against WhatsApp ToS, carries risk of account restriction). Strictly restricted to messaging **yourself only** ("Message Yourself") with daily caps, batching, and automatic fallback to in-app/web push/email. See [COMPLIANCE.md](./COMPLIANCE.md).
+---
 
-## Local Quick Start (Phase 1)
+## Key Engineering Highlights
+
+- **Free Multi-Provider LLM Router:** Routes across **Cloudflare Workers AI**, Google Gemini free tier, Groq, OpenRouter, and local Ollama over Cloudflare Tunnel with task-specific fallback chains, `429` quota backoff tracking, redacted prompt caching, cheap-first confidence escalation, and automatic Zod-schema repair retries.
+- **Local PII Redaction & Grounded Truthfulness:**
+  - Emails, phone numbers, Israeli IDs, and addresses are redacted locally before external LLM calls and restored on return.
+  - Per-document **Local-Only Processing** toggle keeps sensitive resumes strictly on Cloudflare Workers AI or local Ollama.
+  - Generated CVs and cover letters may only cite verified facts from the Knowledge Base; conflicting dates or titles across uploaded CV versions are flagged for manual resolution.
+- **One-Tap Knowledge Base Approval Cards:** Career Coach interview insights arrive as reviewable cards—nothing is written to the Knowledge Base without explicit user approval.
+- **Golden Bilingual Evaluation Suite:** Deterministic Hebrew/English truthfulness tests run in CI (`eval:golden`), and the same harness can benchmark live free-tier providers.
+- **Compliance-First Design:** Documented safety guardrails and ToS notices in [`COMPLIANCE.md`](./COMPLIANCE.md) and free-tier ceiling analysis in [`docs/free-tier-limits.md`](./docs/free-tier-limits.md).
+
+---
+
+## Local Quick Start
 
 ```bash
-# 1. Install dependencies
+# 1. Install monorepo dependencies
 corepack pnpm install
 
 # 2. Configure local API secrets (never commit .dev.vars)
@@ -37,41 +58,44 @@ corepack pnpm --filter @jobi/web dev
 
 Open `http://localhost:5173`. With `AUTH_DEV_MODE=true` in `apps/api/.dev.vars`, you can sign in with one click or via a local Magic Link.
 
-## Phase 2 — Free LLM Router & Career Coach
+---
 
-The Career Coach is a grounded career interview, not a generic chatbot:
-
-- **Free multi-provider router** — Cloudflare Workers AI, Google Gemini free tier, Groq/OpenRouter free models, and local Ollama over a Cloudflare Tunnel, with task-specific fallback chains, `429` quota backoff (shown as a resume time in the UI), redacted prompt caching, cheap-first confidence escalation, and automatic Zod-schema repair retries.
-- **Privacy pipeline** — emails, phones, Israeli IDs and addresses are redacted locally before any external provider sees a prompt, then restored locally in the reply. Sessions marked *local-only* never leave Cloudflare Workers AI / Ollama.
-- **One-tap KB suggestions** — every proposed achievement, skill, conflict or search preference arrives as a reviewable card. Nothing is written to the Knowledge Base until you approve it, and accepted facts stay marked *pending verification*.
-- **Golden bilingual eval** — deterministic Hebrew/English truthfulness cases run in CI; the same set can be scored against real free providers.
-
-```bash
-# Deterministic harness (always safe, no network)
-corepack pnpm --filter @jobi/shared eval:golden
-
-# Live scoring with any configured free provider key
-RUN_GOLDEN_EVAL=1 corepack pnpm --filter @jobi/shared eval:golden
-```
-
-Optional free provider secrets (Workers AI needs none — it uses the `[ai]` binding):
-
-```bash
-corepack pnpm --filter @jobi/api exec wrangler secret put GEMINI_API_KEY --env production
-corepack pnpm --filter @jobi/api exec wrangler secret put GROQ_API_KEY --env production
-corepack pnpm --filter @jobi/api exec wrangler secret put OPENROUTER_API_KEY --env production
-corepack pnpm --filter @jobi/api exec wrangler secret put OLLAMA_BASE_URL --env production   # https://<tunnel>.trycloudflare.com
-```
-
-Apply the Phase 2 migration before deploying the coach routes: `db:migrate:local`, then `db:migrate:staging` / `db:migrate:prod`.
-
-## Verification
+## Verification & Quality Gates
 
 ```bash
 corepack pnpm -r typecheck
 corepack pnpm lint
 corepack pnpm -r test
 corepack pnpm -r build
+
+# Deterministic bilingual truthfulness eval (no network required)
+corepack pnpm --filter @jobi/shared eval:golden
+
+# Live scoring against configured free providers
+RUN_GOLDEN_EVAL=1 corepack pnpm --filter @jobi/shared eval:golden
 ```
 
-See [AGENTS.md](./AGENTS.md) for full developer/agent conventions and [docs/free-tier-limits.md](./docs/free-tier-limits.md) for free-tier ceilings and fallbacks.
+---
+
+## Production Secrets (Optional External Free Providers)
+
+Cloudflare Workers AI runs automatically through the `[ai]` binding with zero API keys. To add fallback free-tier providers:
+
+```bash
+corepack pnpm --filter @jobi/api exec wrangler secret put GEMINI_API_KEY --env production
+corepack pnpm --filter @jobi/api exec wrangler secret put GROQ_API_KEY --env production
+corepack pnpm --filter @jobi/api exec wrangler secret put OPENROUTER_API_KEY --env production
+corepack pnpm --filter @jobi/api exec wrangler secret put OLLAMA_BASE_URL --env production
+```
+
+Apply migrations before deploying updates: `pnpm db:migrate:staging` / `pnpm db:migrate:prod`.
+
+---
+
+## Documentation & License
+
+- [`AGENTS.md`](./AGENTS.md) — Monorepo architecture & engineering conventions
+- [`COMPLIANCE.md`](./COMPLIANCE.md) — Privacy, truthfulness & bridge safety rules
+- [`docs/free-tier-limits.md`](./docs/free-tier-limits.md) — Free-tier ceilings & fallback strategy
+
+Licensed under the [MIT License](./LICENSE).
