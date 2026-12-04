@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@jobi/shared": "workspace:*",
-    "hono": "^4.7.6",
+    "hono": "^4.13.23",
     "zod": "^3.24.4"
   },
   "devDependencies": {
