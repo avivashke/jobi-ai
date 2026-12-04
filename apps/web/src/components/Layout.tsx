@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "../i18n/I18nContext.js";
 import { Bdi } from "./Bdi.js";
+import type { JobiLegalTab } from "./LegalCompliance.js";
 
 export type AppPage =
   | "overview"
@@ -33,6 +34,7 @@ interface LayoutProps {
   openConflictsCount: number;
   onLogout: () => void;
   onLocaleToggle: () => void;
+  onOpenLegal?: (tab: JobiLegalTab) => void;
   children: ReactNode;
 }
 
@@ -43,6 +45,7 @@ export function Layout({
   openConflictsCount,
   onLogout,
   onLocaleToggle,
+  onOpenLegal,
   children,
 }: LayoutProps) {
   const { t, locale } = useI18n();
@@ -204,7 +207,7 @@ export function Layout({
           </nav>
 
           <div className="pt-4 border-t border-slate-200/80 space-y-2">
-            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
               {t.nav.roadmapTitle}
             </p>
             <ul className="space-y-1">
@@ -213,7 +216,7 @@ export function Layout({
                 return (
                   <li
                     key={item.label}
-                    className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs text-slate-400 select-none"
+                    className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs text-slate-600 select-none"
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -229,9 +232,27 @@ export function Layout({
         {/* Main content area */}
         <main
           id="main-content"
+          tabIndex={-1}
           className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10"
         >
           {children}
+          <footer className="mt-12 pt-5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+            <span>Jobi AI · © אביב אשכנזי (avivashke95@gmail.com)</span>
+            <div className="flex flex-wrap gap-3">
+              <button type="button" onClick={() => onOpenLegal?.("a11y")} className="underline hover:text-slate-900 cursor-pointer">
+                {locale === "he" ? 'הצהרת נגישות (ת"י 5568)' : "Accessibility (IS 5568)"}
+              </button>
+              <button type="button" onClick={() => onOpenLegal?.("privacy")} className="underline hover:text-slate-900 cursor-pointer">
+                {locale === "he" ? "מדיניות פרטיות (תיקון 13)" : "Privacy (Amendment 13)"}
+              </button>
+              <button type="button" onClick={() => onOpenLegal?.("ai")} className="underline hover:text-slate-900 cursor-pointer">
+                {locale === "he" ? "שקיפות AI ושוויון הזדמנויות" : "AI & Equal Employment Law"}
+              </button>
+              <button type="button" onClick={() => onOpenLegal?.("terms")} className="underline hover:text-slate-900 cursor-pointer">
+                {locale === "he" ? "תנאי שימוש" : "Terms"}
+              </button>
+            </div>
+          </footer>
         </main>
       </div>
 

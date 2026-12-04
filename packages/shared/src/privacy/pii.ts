@@ -12,6 +12,7 @@ export interface PiiRedactionResult {
     phones: number;
     idNumbers: number;
     addresses: number;
+    protectedAttributes: number;
   };
 }
 
@@ -48,6 +49,14 @@ const EN_ADDRESS_RE =
 const HE_ADDRESS_RE =
   /(?:רחוב|רח['׳]|שדרות|שד['׳]|דרך)\s+[\u0590-\u05FF"'׳״-]{2,25}(?:\s+[\u0590-\u05FF"'׳״-]{2,20})?\s+\d{1,4}(?:\s*[,/]\s*(?:דירה|כניסה)?\s*\d{1,4})?/g;
 
+// Protected attributes under Israeli Equal Employment Opportunities Law (1988): DOB/age, marital status, IDF profile/reserves
+const LABELED_DOB_AGE_RE =
+  /(?:תאריך\s*לידה|ת\.?\s*לידה|Date\s*of\s*Birth|DOB|Age|גיל)\s*[:-]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{2})\b/gi;
+const MARITAL_STATUS_RE =
+  /(?:מצב\s*משפחתי|Marital\s*Status)\s*[:-]?\s*(נשוי(?:\s*\+\s*\d+)?|נשואה(?:\s*\+\s*\d+)?|רווק|רווקה|גרוש|גרושה|אלמן|אלמנה|married|single|divorced|widowed)/gi;
+const IDF_PROFILE_RE =
+  /(?:פרופיל\s*(?:צבאי|רפואי)|IDF\s*(?:Medical\s*)?Profile|שירות\s*מילואים|מילואים)\s*[:-]?\s*([^\n.,;]{1,30})/gi;
+
 export function redactPii(input: string): PiiRedactionResult {
   const placeholders: Record<string, string> = {};
   const reverse = new Map<string, string>();
@@ -56,10 +65,11 @@ export function redactPii(input: string): PiiRedactionResult {
     phones: 0,
     idNumbers: 0,
     addresses: 0,
+    protectedAttributes: 0,
   };
 
   const makeToken = (
-    kind: "EMAIL" | "PHONE" | "ID" | "ADDRESS",
+    kind: "EMAIL" | "PHONE" | "ID" | "ADDRESS" | "PROTECTED",
     original: string,
     counterKey: keyof typeof stats,
   ): string => {
@@ -90,6 +100,18 @@ export function redactPii(input: string): PiiRedactionResult {
   out = out.replace(EN_ADDRESS_RE, (match) =>
     makeToken("ADDRESS", match, "addresses"),
   );
+  out = out.replace(LABELED_DOB_AGE_RE, (fullMatch, val: string) => {
+    const token = makeToken("PROTECTED", val, "protectedAttributes");
+    return fullMatch.replace(val, token);
+  });
+  out = out.replace(MARITAL_STATUS_RE, (fullMatch, val: string) => {
+    const token = makeToken("PROTECTED", val, "protectedAttributes");
+    return fullMatch.replace(val, token);
+  });
+  out = out.replace(IDF_PROFILE_RE, (fullMatch, val: string) => {
+    const token = makeToken("PROTECTED", val, "protectedAttributes");
+    return fullMatch.replace(val, token);
+  });
 
   return { redacted: out, placeholders, stats };
 }

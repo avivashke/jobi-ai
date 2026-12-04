@@ -21,7 +21,28 @@ import {
   storeOriginalFile,
 } from "../lib/storage.js";
 import { requireAuth } from "../middleware/auth.js";
+import { rateLimit } from "../middleware/security.js";
 import { ingestCvIntoKb } from "../services/kb-ingest.js";
+
+function hasValidMagicBytes(ext: string, bytes: Uint8Array): boolean {
+  if (bytes.length < 4) return ext === "txt" || ext === "md" || ext === "markdown" || ext === "rtf";
+  if (ext === "pdf") {
+    return bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46; // %PDF
+  }
+  if (ext === "docx") {
+    return bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04; // PK\x03\x04
+  }
+  if (ext === "png") {
+    return bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  }
+  if (ext === "jpg" || ext === "jpeg") {
+    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (ext === "webp") {
+    return bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46; // RIFF
+  }
+  return true;
+}
 
 interface DocumentRow {
   id: string;
@@ -324,7 +345,10 @@ documentRoutes.post("/link", async (c) => {
   return c.json({ document: mapDocRow(row!) }, 201);
 });
 
-documentRoutes.post("/upload", async (c) => {
+documentRoutes.post(
+  "/upload",
+  rateLimit({ keyPrefix: "doc-upload", limit: 20, windowMs: 60_000 }),
+  async (c) => {
   const user = c.get("user")!;
   const formData = await c.req.formData().catch(() => null);
   if (!formData) {
@@ -444,6 +468,15 @@ documentRoutes.post("/upload", async (c) => {
     const meta = metaParsed.data;
 
     const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!hasValidMagicBytes(ext, bytes)) {
+      return c.json(
+        {
+          error: `File signature of "${file.name}" does not match ".${ext}".`,
+          code: "INVALID_FILE_SIGNATURE",
+        },
+        400,
+      );
+    }
     const sha = await sha256Hex(bytes);
 
     // SHA-256 deduplication per user

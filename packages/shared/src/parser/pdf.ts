@@ -158,10 +158,14 @@ function tryDecompressStream(rawBytes: Uint8Array): string | null {
   if (sliced.length === 0) return null;
 
   try {
-    return latin1Decoder.decode(unzlibSync(sliced));
+    const out = unzlibSync(sliced);
+    if (out.length > 2 * 1024 * 1024) return null;
+    return latin1Decoder.decode(out);
   } catch {
     try {
-      return latin1Decoder.decode(inflateSync(sliced));
+      const out = inflateSync(sliced);
+      if (out.length > 2 * 1024 * 1024) return null;
+      return latin1Decoder.decode(out);
     } catch {
       return null;
     }
@@ -219,8 +223,9 @@ export function extractPdfText(bytes: Uint8Array): PdfExtractionResult {
   const endstreamToken = "endstream";
   let searchPos = 0;
   let streamsProcessed = 0;
+  let totalDecompressedBytes = 0;
 
-  while (streamsProcessed < 60) {
+  while (streamsProcessed < 60 && totalDecompressedBytes < 8 * 1024 * 1024) {
     const sIdx = raw.indexOf(streamToken, searchPos);
     if (sIdx === -1) break;
     const eIdx = raw.indexOf(endstreamToken, sIdx + streamToken.length);
@@ -233,8 +238,11 @@ export function extractPdfText(bytes: Uint8Array): PdfExtractionResult {
     if (isFlate && !isImage && eIdx - sIdx < 600_000) {
       const streamSlice = bytes.subarray(sIdx + streamToken.length, eIdx);
       const inflated = tryDecompressStream(streamSlice);
-      if (inflated && inflated.includes("BT")) {
-        extractedBlocks.push(...extractTextOperators(inflated));
+      if (inflated) {
+        totalDecompressedBytes += inflated.length;
+        if (inflated.includes("BT")) {
+          extractedBlocks.push(...extractTextOperators(inflated));
+        }
       }
       streamsProcessed++;
     }

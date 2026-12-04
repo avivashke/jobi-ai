@@ -48,32 +48,67 @@ accountRoutes.get("/audit-logs", async (c) => {
 
 accountRoutes.get("/export", async (c) => {
   const user = c.get("user")!;
-  const [kb, docs, logs] = await Promise.all([
-    loadFullKbSnapshot(c.env, user.id),
-    c.env.DB.prepare(
-      `SELECT id, doc_type, title, original_filename, mime_type, size_bytes, sha256,
-              storage_mode, external_url, version_label, target_role, language,
-              is_master, local_only_processing, attach_enabled, relevance_tags_json,
-              parse_status, extracted_text, created_at, updated_at
-       FROM documents WHERE user_id = ? ORDER BY created_at DESC`,
-    )
-      .bind(user.id)
-      .all(),
-    c.env.DB.prepare(
-      `SELECT id, action, entity_type, entity_id, summary, created_at
-       FROM audit_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 500`,
-    )
-      .bind(user.id)
-      .all(),
-  ]);
+  const safeAll = async (sql: string, param: string) => {
+    try {
+      const r = await c.env.DB.prepare(sql).bind(param).all();
+      return r.results ?? [];
+    } catch {
+      return [];
+    }
+  };
+  const [kb, docs, logs, coachSessions, coachMessages, coachSuggestions, kbPreferences, llmUsage] =
+    await Promise.all([
+      loadFullKbSnapshot(c.env, user.id),
+      c.env.DB.prepare(
+        `SELECT id, doc_type, title, original_filename, mime_type, size_bytes, sha256,
+                storage_mode, external_url, version_label, target_role, language,
+                is_master, local_only_processing, attach_enabled, relevance_tags_json,
+                parse_status, extracted_text, created_at, updated_at
+         FROM documents WHERE user_id = ? ORDER BY created_at DESC`,
+      )
+        .bind(user.id)
+        .all(),
+      c.env.DB.prepare(
+        `SELECT id, action, entity_type, entity_id, summary, created_at
+         FROM audit_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 500`,
+      )
+        .bind(user.id)
+        .all(),
+      safeAll(
+        "SELECT id, title, mode, target_role_id, target_job_text, local_only, language, created_at, updated_at FROM coach_sessions WHERE user_id = ? ORDER BY created_at DESC",
+        user.id,
+      ),
+      safeAll(
+        "SELECT id, session_id, role, content, provider, model, pii_redacted_count, created_at FROM coach_messages WHERE user_id = ? ORDER BY created_at DESC LIMIT 1000",
+        user.id,
+      ),
+      safeAll(
+        "SELECT id, session_id, tool_name, rationale, status, created_at, resolved_at FROM coach_suggestions WHERE user_id = ? ORDER BY created_at DESC LIMIT 500",
+        user.id,
+      ),
+      safeAll(
+        "SELECT id, pref_key, label, value, category, updated_at FROM kb_preferences WHERE user_id = ?",
+        user.id,
+      ),
+      safeAll(
+        "SELECT day, calls, cached_hits, pii_redacted FROM llm_usage_daily WHERE user_id = ? ORDER BY day DESC LIMIT 90",
+        user.id,
+      ),
+    ]);
 
   const exportPayload = {
     exportedAt: new Date().toISOString(),
     app: "Jobi AI",
-    schemaVersion: "1.0.0",
+    controller: "אביב אשכנזי (Aviv Ashkenazi · avivashke95@gmail.com)",
+    schemaVersion: "1.1.0",
     user,
     knowledgeBase: kb,
     documents: docs.results ?? [],
+    coachSessions,
+    coachMessages,
+    coachSuggestions,
+    kbPreferences,
+    llmUsage,
     auditLogs: logs.results ?? [],
   };
 
@@ -108,8 +143,8 @@ accountRoutes.delete("/data", async (c) => {
     });
   }
 
-  // 2. Delete all D1 records for this user (explicitly across all tables)
-  const tables = [
+  // 2. Delete all D1 records for this user across all Phase 1–3 tables
+  const coreTables = [
     "audit_logs",
     "kb_conflicts",
     "kb_form_answers",
@@ -123,11 +158,33 @@ accountRoutes.delete("/data", async (c) => {
     "auth_sessions",
     "auth_magic_links",
   ];
-  for (const table of tables) {
+  for (const table of coreTables) {
     await c.env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?`)
       .bind(user.id)
       .run();
   }
+  const optionalTables = [
+    "coach_suggestions",
+    "coach_messages",
+    "coach_sessions",
+    "kb_preferences",
+    "llm_usage_daily",
+    "auth_email_tokens",
+  ];
+  for (const table of optionalTables) {
+    try {
+      await c.env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?`)
+        .bind(user.id)
+        .run();
+    } catch {
+      // Table may not exist in older minimal test schemas
+    }
+  }
+  try {
+    await c.env.DB.prepare("DELETE FROM email_outbox WHERE LOWER(to_email) = LOWER(?)")
+      .bind(user.email)
+      .run();
+  } catch {}
   await c.env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id).run();
 
   deleteCookie(c, SESSION_COOKIE_NAME, { path: "/" });

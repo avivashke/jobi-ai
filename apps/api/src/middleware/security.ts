@@ -3,8 +3,17 @@ import type { AppEnv } from "../env.js";
 
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
+export function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 /**
- * Security headers + strict CSP + origin-restricted CORS.
+ * Security headers + strict CSP + origin-restricted CORS & CSRF checks.
  */
 export const securityHeadersMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
   const requestId = crypto.randomUUID();
@@ -32,13 +41,24 @@ export const securityHeadersMiddleware: MiddlewareHandler<AppEnv> = async (c, ne
     return c.body(null, 204);
   }
 
+  // Reject cross-origin state-changing browser requests unless Origin is in allowOrigins
+  if (
+    origin &&
+    !["GET", "HEAD", "OPTIONS"].includes(c.req.method) &&
+    !allowOrigins.has(origin) &&
+    !c.req.path.startsWith("/api/mail/")
+  ) {
+    return c.json({ error: "Cross-origin request refused.", code: "CSRF_FORBIDDEN" }, 403);
+  }
+
   await next();
 
   c.header("X-Request-Id", requestId);
   c.header("X-Content-Type-Options", "nosniff");
   c.header("X-Frame-Options", "DENY");
-  c.header("Referrer-Policy", "strict-origin-when-cross-origin");
-  c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  c.header("Referrer-Policy", "no-referrer");
+  c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+  c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
   c.header(
     "Content-Security-Policy",
     "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",

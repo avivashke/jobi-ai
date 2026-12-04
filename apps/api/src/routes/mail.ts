@@ -8,7 +8,7 @@ import {
 import type { MailOutboxMessage } from "@jobi/shared";
 import type { AppBindings, AppEnv } from "../env.js";
 import { logError } from "../lib/logger.js";
-import { rateLimit } from "../middleware/security.js";
+import { constantTimeEqual, rateLimit } from "../middleware/security.js";
 
 const CLAIM_LIMIT = 10;
 /** An unacknowledged claim is re-offered after this long, so a crashed run loses nothing. */
@@ -30,7 +30,7 @@ interface OutboxRow {
 async function isBridgeAuthorized(env: AppBindings, provided: string): Promise<boolean> {
   const expected = env.MAIL_BRIDGE_SECRET ?? "";
   if (expected.length < 16) return false;
-  return (await sha256Hex(provided)) === (await sha256Hex(expected));
+  return constantTimeEqual(await sha256Hex(provided), await sha256Hex(expected));
 }
 
 /**

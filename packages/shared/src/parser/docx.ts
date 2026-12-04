@@ -47,12 +47,41 @@ function extractTextFromWordXml(xml: string): string {
     .trim();
 }
 
+const MAX_DOCX_INPUT_BYTES = 10 * 1024 * 1024;
+const MAX_DOCX_ENTRY_BYTES = 2 * 1024 * 1024;
+const MAX_DOCX_TOTAL_XML_BYTES = 5 * 1024 * 1024;
+
 /**
  * Pure-JS DOCX text extractor (Cloudflare Workers & Node safe).
- * Reads word/document.xml plus header/footer XML entries in document order.
+ * Enforces ZIP magic bytes and strict decompression caps to mitigate zip-bomb DoS.
  */
 export function extractDocxText(bytes: Uint8Array): string {
-  const files = unzipSync(bytes);
+  if (
+    bytes.length < 4 ||
+    bytes.length > MAX_DOCX_INPUT_BYTES ||
+    bytes[0] !== 0x50 ||
+    bytes[1] !== 0x4b ||
+    bytes[2] !== 0x03 ||
+    bytes[3] !== 0x04
+  ) {
+    throw new Error("Invalid DOCX archive: bad ZIP signature or size.");
+  }
+
+  let totalXmlBytes = 0;
+  let seenEntries = 0;
+  const files = unzipSync(bytes, {
+    filter: (file) => {
+      seenEntries += 1;
+      if (seenEntries > 250) return false;
+      const isTarget =
+        file.name === "word/document.xml" ||
+        /^word\/(?:header|footer)\d*\.xml$/i.test(file.name);
+      if (!isTarget) return false;
+      if (file.originalSize > MAX_DOCX_ENTRY_BYTES) return false;
+      totalXmlBytes += file.originalSize;
+      return totalXmlBytes <= MAX_DOCX_TOTAL_XML_BYTES;
+    },
+  });
   const parts: string[] = [];
 
   const headerKeys = Object.keys(files)

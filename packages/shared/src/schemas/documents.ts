@@ -46,10 +46,30 @@ export const DocumentCreateLinkSchema = z.object({
     .trim()
     .url()
     .max(2048)
-    .refine(
-      (u) => u.startsWith("https://") || u.startsWith("http://"),
-      "Only http(s) URLs are allowed",
-    ),
+    .refine((u) => {
+      try {
+        const parsed = new URL(u);
+        if (parsed.protocol !== "https:") return false;
+        const h = parsed.hostname.toLowerCase();
+        if (
+          h === "localhost" ||
+          h.endsWith(".local") ||
+          h.endsWith(".internal") ||
+          h === "::1" ||
+          h === "[::1]" ||
+          /^127\./.test(h) ||
+          /^10\./.test(h) ||
+          /^169\.254\./.test(h) ||
+          /^192\.168\./.test(h) ||
+          /^172\.(1[6-9]|2\d|3[01])\./.test(h)
+        ) {
+          return false;
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Only public https:// URLs are allowed"),
   language: LanguageSchema.default("en"),
   localOnlyProcessing: z.boolean().default(false),
   relevanceTags: z.array(z.string().trim().min(1).max(50)).max(20).default([]),

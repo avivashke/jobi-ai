@@ -7,9 +7,15 @@ import type {
   User,
 } from "@jobi/shared";
 import { AuthScreen } from "./components/AuthScreen.js";
+import { AccessibilityWidget } from "./components/AccessibilityWidget.js";
 import { InstallAppBanner } from "./components/InstallAppBanner.js";
 import { Layout } from "./components/Layout.js";
 import type { AppPage } from "./components/Layout.js";
+import {
+  LegalComplianceModal,
+  PrivacyConsentBanner,
+  type JobiLegalTab,
+} from "./components/LegalCompliance.js";
 import { I18nProvider, useI18n } from "./i18n/I18nContext.js";
 import { ApiClientError, api } from "./lib/api.js";
 import { CareerCoachPage } from "./pages/CareerCoachPage.js";
@@ -50,6 +56,7 @@ function AppShell() {
   const [loadingData, setLoadingData] = useState(false);
   const [resendingVerification, setResendingVerification] = useState(false);
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
+  const [legalTab, setLegalTab] = useState<JobiLegalTab | null>(null);
 
   const loadWorkspaceData = useCallback(async () => {
     setLoadingData(true);
@@ -171,24 +178,36 @@ function AppShell() {
 
   if (!authStatus.authenticated || !authStatus.user) {
     return (
-      <AuthScreen
-        authStatus={authStatus}
-        onAuthenticated={(user) => void handleAuthenticated(user)}
-      />
+      <>
+        <AuthScreen
+          authStatus={authStatus}
+          onAuthenticated={(user) => void handleAuthenticated(user)}
+          onOpenLegal={setLegalTab}
+        />
+        <AccessibilityWidget onOpenStatement={() => setLegalTab("a11y")} />
+        <PrivacyConsentBanner onOpenLegal={setLegalTab} />
+        <LegalComplianceModal
+          tab={legalTab}
+          onTabChange={setLegalTab}
+          onClose={() => setLegalTab(null)}
+        />
+      </>
     );
   }
 
   return (
-    <Layout
-      activePage={activePage}
-      onNavigate={setActivePage}
-      user={authStatus.user}
-      openConflictsCount={kb?.stats.openConflicts ?? 0}
-      onLogout={() => void handleLogout()}
-      onLocaleToggle={() =>
-        void handleLocaleChange(locale === "he" ? "en" : "he")
-      }
-    >
+    <>
+      <Layout
+        activePage={activePage}
+        onNavigate={setActivePage}
+        user={authStatus.user}
+        openConflictsCount={kb?.stats.openConflicts ?? 0}
+        onLogout={() => void handleLogout()}
+        onLocaleToggle={() =>
+          void handleLocaleChange(locale === "he" ? "en" : "he")
+        }
+        onOpenLegal={setLegalTab}
+      >
       <InstallAppBanner />
 
       {authStatus.emailDeliveryEnabled && authStatus.emailVerified === false && (
@@ -254,7 +273,15 @@ function AppShell() {
           )}
         </div>
       )}
-    </Layout>
+      </Layout>
+      <AccessibilityWidget onOpenStatement={() => setLegalTab("a11y")} />
+      <PrivacyConsentBanner onOpenLegal={setLegalTab} />
+      <LegalComplianceModal
+        tab={legalTab}
+        onTabChange={setLegalTab}
+        onClose={() => setLegalTab(null)}
+      />
+    </>
   );
 }
 

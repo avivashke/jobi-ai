@@ -924,10 +924,13 @@ authRoutes.post(
   async (c) => {
     const expected = c.env.AUTH_BOOTSTRAP_TOKEN ?? "";
     const provided = c.req.header("x-bootstrap-token") ?? "";
-    if (
-      !expected ||
-      (await sha256Hex(provided)) !== (await sha256Hex(expected))
-    ) {
+    const expectedHash = await sha256Hex(expected);
+    const providedHash = await sha256Hex(provided);
+    let diff = expectedHash.length ^ providedHash.length;
+    for (let i = 0; i < Math.min(expectedHash.length, providedHash.length); i++) {
+      diff |= expectedHash.charCodeAt(i) ^ providedHash.charCodeAt(i);
+    }
+    if (!expected || diff !== 0) {
       return c.json({ error: "Not found", code: "NOT_FOUND" }, 404);
     }
 

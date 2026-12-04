@@ -36,3 +36,37 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html[data-a11y-contrast="true"],
+html[data-a11y-contrast="true"] body {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}
+html[data-a11y-contrast="true"] a,
+html[data-a11y-contrast="true"] button {
+  outline: 1px solid #000000;
+}
+html[data-a11y-links="true"] a,
+html[data-a11y-links="true"] button {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+html[data-a11y-motion="true"] *,
+html[data-a11y-motion="true"] *::before,
+html[data-a11y-motion="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+html[data-a11y-font="true"] {
+  font-family: Arial, Helvetica, sans-serif !important;
+  letter-spacing: 0.02em;
+}

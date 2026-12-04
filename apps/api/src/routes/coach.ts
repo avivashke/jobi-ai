@@ -30,6 +30,7 @@ import {
 } from "../lib/llm.js";
 import { logError } from "../lib/logger.js";
 import { requireAuth } from "../middleware/auth.js";
+import { rateLimit } from "../middleware/security.js";
 import { loadFullKbSnapshot } from "./kb.js";
 
 const MODE_TITLES: Record<CoachMode, { he: string; en: string }> = {
@@ -323,7 +324,10 @@ coachRoutes.get("/sessions", async (c) => {
   return c.json({ sessions: (rows.results ?? []).map(mapSession) });
 });
 
-coachRoutes.post("/sessions", async (c) => {
+coachRoutes.post(
+  "/sessions",
+  rateLimit({ keyPrefix: "coach-session", limit: 20, windowMs: 60_000 }),
+  async (c) => {
   const user = c.get("user")!;
   const parsed = CoachSessionCreateSchema.safeParse(await c.req.json().catch(() => ({})));
   if (!parsed.success) {
@@ -473,7 +477,10 @@ coachRoutes.delete("/sessions/:id", async (c) => {
 });
 
 // ---- Chat turn ----
-coachRoutes.post("/sessions/:id/messages", async (c) => {
+coachRoutes.post(
+  "/sessions/:id/messages",
+  rateLimit({ keyPrefix: "coach-msg", limit: 30, windowMs: 60_000 }),
+  async (c) => {
   const user = c.get("user")!;
   const sessionId = c.req.param("id");
 

@@ -21,10 +21,12 @@ import { useI18n } from "../i18n/I18nContext.js";
 import { ApiClientError, api } from "../lib/api.js";
 import { Bdi } from "./Bdi.js";
 import { usePwaInstall } from "./InstallAppBanner.js";
+import type { JobiLegalTab } from "./LegalCompliance.js";
 
 interface AuthScreenProps {
   authStatus: AuthStatus;
   onAuthenticated: (user: User) => void;
+  onOpenLegal?: (tab: JobiLegalTab) => void;
 }
 
 type Mode = "login" | "register";
@@ -36,7 +38,7 @@ function isStrongEnough(password: string): boolean {
   return value.length >= 10 && /[A-Za-z\u0590-\u05FF]/.test(value) && /\d/.test(value);
 }
 
-export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
+export function AuthScreen({ authStatus, onAuthenticated, onOpenLegal }: AuthScreenProps) {
   const { t, locale, toggleLocale } = useI18n();
   const registrationEnabled = authStatus.registrationEnabled;
 
@@ -45,6 +47,7 @@ export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [token, setToken] = useState("");
   const [devMagicUrl, setDevMagicUrl] = useState<string | null>(null);
   const [magicSent, setMagicSent] = useState(false);
@@ -125,6 +128,14 @@ export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
       }
       if (password !== confirmPassword) {
         setError(t.auth.errorPasswordMismatch);
+        return;
+      }
+      if (!consentAccepted) {
+        setError(
+          locale === "he"
+            ? "יש לאשר את מדיניות הפרטיות (תיקון 13) ותנאי השימוש לפני יצירת חשבון."
+            : "Please accept the Privacy Policy (Amendment 13) and Terms of Use before registering.",
+        );
         return;
       }
     }
@@ -280,6 +291,12 @@ export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
 
   return (
     <div className="min-h-dvh bg-[#f7f8fa] text-slate-900 flex flex-col">
+      <a
+        href="#top"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-lg focus:bg-slate-900 focus:px-4 focus:py-2 focus:text-white"
+      >
+        {t.skipToContent}
+      </a>
       {/* Top commercial navigation bar */}
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur pt-safe">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
@@ -554,7 +571,61 @@ export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
                     )}
 
                     {isRegister && (
-                      <p className="text-xs text-slate-500 leading-relaxed">{t.auth.passwordHint}</p>
+                      <>
+                        <p className="text-xs text-slate-600 leading-relaxed">{t.auth.passwordHint}</p>
+                        <label className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={consentAccepted}
+                            onChange={(e) => setConsentAccepted(e.target.checked)}
+                            required
+                            className="mt-0.5 h-4 w-4 accent-emerald-700 shrink-0"
+                          />
+                          <span>
+                            {locale === "he" ? (
+                              <>
+                                מסירת הפרטים היא מרצון לשם ניהול מאגר הקריירה שלך (סעיף 11 לתיקון 13). קראתי ואישרתי את{" "}
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenLegal?.("privacy")}
+                                  className="font-semibold text-emerald-800 underline cursor-pointer"
+                                >
+                                  מדיניות הפרטיות
+                                </button>{" "}
+                                ו
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenLegal?.("terms")}
+                                  className="font-semibold text-emerald-800 underline cursor-pointer"
+                                >
+                                  תנאי השימוש
+                                </button>
+                                .
+                              </>
+                            ) : (
+                              <>
+                                Provided voluntarily to operate your career vault (Amendment 13 §11). I accept the{" "}
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenLegal?.("privacy")}
+                                  className="font-semibold text-emerald-800 underline cursor-pointer"
+                                >
+                                  Privacy Policy
+                                </button>{" "}
+                                and{" "}
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenLegal?.("terms")}
+                                  className="font-semibold text-emerald-800 underline cursor-pointer"
+                                >
+                                  Terms of Use
+                                </button>
+                                .
+                              </>
+                            )}
+                          </span>
+                        </label>
+                      </>
                     )}
 
                     <button
@@ -841,11 +912,22 @@ export function AuthScreen({ authStatus, onAuthenticated }: AuthScreenProps) {
 
       {/* Footer */}
       <footer className="border-t border-slate-200/80 bg-white py-6 pb-safe">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <p>{t.landing.footerNote}</p>
-          <p className="font-mono text-slate-400">
-            <Bdi dir="ltr">jobi-web-efe.pages.dev</Bdi>
-          </p>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+          <p>{t.landing.footerNote} · אביב אשכנזי (avivashke95@gmail.com)</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => onOpenLegal?.("a11y")} className="underline hover:text-slate-900 cursor-pointer">
+              {locale === "he" ? 'הצהרת נגישות (ת"י 5568)' : "Accessibility (IS 5568)"}
+            </button>
+            <button type="button" onClick={() => onOpenLegal?.("privacy")} className="underline hover:text-slate-900 cursor-pointer">
+              {locale === "he" ? "מדיניות פרטיות" : "Privacy"}
+            </button>
+            <button type="button" onClick={() => onOpenLegal?.("ai")} className="underline hover:text-slate-900 cursor-pointer">
+              {locale === "he" ? "שקיפות AI ושוויון הזדמנויות" : "AI & Equal Employment"}
+            </button>
+            <span className="font-mono text-slate-600">
+              <Bdi dir="ltr">jobi-web-efe.pages.dev</Bdi>
+            </span>
+          </div>
         </div>
       </footer>
     </div>
